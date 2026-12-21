@@ -13,6 +13,7 @@ import {
 import { apiErrorMessage } from '@/api/http'
 import MarkdownView from '@/components/MarkdownView.vue'
 import type { Citation, ConversationOut, MetaResponse } from '@/types'
+import { stripMarkdown } from '@/utils/markdown'
 
 interface ChatMessage {
   id: number
@@ -339,7 +340,7 @@ onMounted(async () => {
                   <span class="citation-index">[{{ citation.index }}]</span>
                   <span class="citation-main">
                     <span class="citation-title">{{ citation.breadcrumb }}</span>
-                    <span class="citation-snippet">{{ citation.snippet }}</span>
+                    <span class="citation-snippet">{{ stripMarkdown(citation.snippet) }}</span>
                   </span>
                 </button>
               </div>

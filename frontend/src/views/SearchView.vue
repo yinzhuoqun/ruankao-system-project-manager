@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 
 import { fetchChapters, searchKnowledge } from '@/api'
 import { apiErrorMessage } from '@/api/http'
-import { escapeHtml } from '@/utils/markdown'
+import { escapeHtml, stripMarkdown } from '@/utils/markdown'
 import type { ChapterCard, SearchResponse } from '@/types'
 
 const route = useRoute()
@@ -30,7 +30,7 @@ function escapeRegExp(text: string) {
 }
 
 function highlightSnippet(snippet: string): string {
-  const escaped = escapeHtml(snippet)
+  const escaped = escapeHtml(stripMarkdown(snippet))
   const query = q.value.trim()
   if (!query) return escaped
   const terms = new Set<string>()
