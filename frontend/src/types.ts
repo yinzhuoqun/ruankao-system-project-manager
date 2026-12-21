@@ -1,0 +1,147 @@
+export interface UserOut {
+  id: number
+  username: string
+  created_at: string
+}
+
+export interface TokenResponse {
+  access_token: string
+  token_type: string
+  user: UserOut
+}
+
+export interface ChapterCard {
+  id: number
+  code: string
+  title: string
+  importance: number
+  day_from: number | null
+  day_to: number | null
+  document_count: number
+  section_count: number
+}
+
+export interface PartGroup {
+  name: string
+  chapters: ChapterCard[]
+}
+
+export interface ChaptersResponse {
+  parts: PartGroup[]
+}
+
+export interface DocumentSummary {
+  id: number
+  title: string
+  category: string
+  day: number | null
+  chapter_id: number | null
+  chapter_code: string | null
+  chapter_title: string | null
+  section_count: number
+  char_count: number
+}
+
+export interface ChapterDetail {
+  chapter: ChapterCard
+  part: string
+  summary_md: string | null
+  documents: DocumentSummary[]
+}
+
+export interface SectionOut {
+  id: number
+  parent_id: number | null
+  level: number
+  title: string
+  content_md: string
+}
+
+export interface HighlightOut {
+  id: number
+  type: string
+  content: string
+  section_id: number
+  document_id: number
+  chapter_id: number | null
+  breadcrumb?: string | null
+  document_title?: string | null
+}
+
+export interface DocumentDetail {
+  document: DocumentSummary
+  intro_md: string | null
+  sections: SectionOut[]
+  highlights: HighlightOut[]
+  prev_document: DocumentSummary | null
+  next_document: DocumentSummary | null
+}
+
+export interface SearchResult {
+  chunk_id: number
+  section_id: number
+  document_id: number
+  document_title: string
+  chapter_code: string | null
+  chapter_title: string | null
+  breadcrumb: string
+  snippet: string
+  score: number
+}
+
+export interface SearchResponse {
+  query: string
+  mode: string
+  total: number
+  results: SearchResult[]
+}
+
+export interface HighlightsResponse {
+  total: number
+  items: HighlightOut[]
+}
+
+export interface MetaResponse {
+  chapter_count: number
+  document_count: number
+  section_count: number
+  chunk_count: number
+  highlight_count: number
+  embedded_chunk_count: number
+  embedding_model: string
+  llm_ready: boolean
+  llm_model: string
+}
+
+export interface Citation {
+  index: number
+  chunk_id: number
+  section_id: number
+  document_id: number
+  document_title: string
+  chapter_code: string | null
+  chapter_title: string | null
+  breadcrumb: string
+  snippet: string
+}
+
+export interface ConversationOut {
+  id: number
+  title: string
+  chapter_id: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface MessageOut {
+  id: number
+  role: string
+  content: string
+  citations: Citation[] | null
+  created_at: string
+}
+
+export interface ConversationDetail {
+  conversation: ConversationOut
+  messages: MessageOut[]
+}

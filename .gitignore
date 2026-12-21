@@ -1,1 +1,15 @@
 信息系统项目管理师教程第四版_分章/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+backend/.env
+
+# Node
+node_modules/
+frontend/dist/
+
+# 本地缓存与日志
+*.log
+.DS_Store
