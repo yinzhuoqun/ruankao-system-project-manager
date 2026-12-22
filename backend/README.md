@@ -61,15 +61,28 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 2. 创建数据库
+### 2. 初始化 / 迁移数据库
 
-用 MySQL root 账号执行一次（也可手动建库）：
+表结构由 Alembic 管理（类似 Django 的 `migrate`），一个命令完成建库、建表或升级：
 
 ```powershell
+# 建库（一次性；当前 DATABASE_URL 的账号有建库权限时，下面 init_db.py 会自动完成）
 mysql -h 127.0.0.1 -P 3306 -u root -p < scripts\init_db.sql
+
+# 执行迁移并打印各表行数（幂等，可重复执行）
+.venv\Scripts\python.exe scripts\init_db.py
 ```
 
-> 表结构（含 ngram 全文索引）由 ETL 首次运行时自动创建，无需手动建表。
+迁移脚本在 `alembic/versions/`，当前只有 `0001_init_schema.py`（9 张表 + ngram 全文索引）。首次用 `init_db.py` 跑之前由 `create_all` 建立的旧库会自动 `stamp` 到当前版本，不改动已有数据。
+
+修改 `app/db/models.py` 后生成新迁移：
+
+```powershell
+.venv\Scripts\alembic.exe revision --autogenerate -m "add xxx"
+.venv\Scripts\python.exe scripts\init_db.py
+```
+
+> 数据库地址统一从 `.env` 的 `DATABASE_URL` 读取（`alembic.ini` 里不写连接串），改模型、升级库都无需手工敲 SQL。
 
 ### 3. 配置环境变量
 
@@ -101,8 +114,10 @@ Copy-Item .env.example .env
 ### 4. 解析 Markdown 并入库
 
 ```powershell
-.venv\Scripts\python.exe -m app.etl.ingest
+.venv\Scripts\python.exe scripts\migrate_docs.py
 ```
+
+等价于 `.venv\Scripts\python.exe -m app.etl.ingest`，参数完全一致。首次运行会自动建表。
 
 首次运行会自动建表、写入 24 章目录、解析 `learning-contents / references / knowledge-comparisons / study-plan` 下全部文档，并计算向量（本地模型首次会下载到 HuggingFace 缓存目录）。
 

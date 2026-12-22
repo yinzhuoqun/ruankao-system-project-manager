@@ -9,7 +9,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.base import Base, SessionLocal, engine
+from app.db.base import SessionLocal
+from app.db.migrate import ensure_schema
 from app.db.models import Chapter, Chunk, Document, EmbeddingCache, Highlight, Section
 from app.etl.chunker import ChunkData, chunk_section
 from app.etl.parser import extract_highlights, parse_markdown
@@ -469,7 +470,7 @@ def main() -> None:
     args = arg_parser.parse_args()
 
     started = time.time()
-    Base.metadata.create_all(engine)
+    ensure_schema()
     db = SessionLocal()
     try:
         chapter_map = seed_chapters(db)
