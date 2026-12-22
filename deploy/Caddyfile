@@ -1,0 +1,28 @@
+# 追加到现有 Caddyfile 末尾即可（pmh.zhuoqun.zone 的站点块）
+pmh.zhuoqun.zone {
+	# AI 问答 SSE：逐 token 下发，必须禁用缓冲
+	handle /api/qa/stream {
+		reverse_proxy 127.0.0.1:8010 {
+			flush_interval -1
+		}
+	}
+
+	# 其余接口
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8010
+	}
+
+	# 前端静态资源 + SPA 路由回退（/qa、/documents/13 刷新不会 404）
+	handle {
+		encode zstd gzip
+		root * /opt/ruankao/frontend/dist
+		try_files {path} /index.html
+		file_server {
+			hide .git .env .env.local
+		}
+	}
+
+	# 前端文件名没有 hash，更新后必须重新校验
+	@nocache path *.html *.js *.css *.json
+	header @nocache Cache-Control "no-cache"
+}

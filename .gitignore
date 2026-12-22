@@ -13,3 +13,6 @@ frontend/dist/
 # 本地缓存与日志
 *.log
 .DS_Store
+
+*.gz
+*.tar.gz

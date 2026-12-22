@@ -1,0 +1,27 @@
+[Unit]
+Description=Ruankao SPM Backend (FastAPI + fastembed)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/ruankao/backend
+
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+# fastembed 默认缓存目录是 /tmp/fastembed_cache（会被系统清理），必须固定到持久目录
+Environment=FASTEMBED_CACHE_PATH=/opt/ruankao/models/fastembed
+
+# Caddy 与宿主机共享网络（现有站点均反代 127.0.0.1），因此只监听回环地址即可。
+# 端口用 8010：8000 已被 nav.zhuoqun.zone 的后端占用。
+ExecStart=/opt/ruankao/backend/.venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8010 --workers 1
+
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

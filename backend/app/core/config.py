@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     rag_top_k: int = 6
     rag_max_context_chars: int = 700
 
+    # 注册限流：0 表示不限制
+    register_daily_limit: int = 50        # 每天全站注册名额
+    register_ip_daily_limit: int = 1      # 同一 IP 每天可注册数
+    register_tz_offset_hours: int = 8     # 「每天」按哪个时区切分（东八区）
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
