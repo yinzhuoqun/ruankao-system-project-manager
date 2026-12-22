@@ -8,7 +8,7 @@ backend/.env
 
 # Node
 node_modules/
-frontend/dist/
+# frontend/dist/
 
 # 本地缓存与日志
 *.log
