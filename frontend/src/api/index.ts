@@ -18,13 +18,54 @@ export async function login(username: string, password: string): Promise<TokenRe
   return data
 }
 
-export async function register(username: string, password: string): Promise<TokenResponse> {
-  const { data } = await http.post<TokenResponse>('/auth/register', { username, password })
+export async function register(
+  username: string,
+  email: string,
+  code: string,
+  password: string,
+): Promise<TokenResponse> {
+  const { data } = await http.post<TokenResponse>('/auth/register', {
+    username,
+    email,
+    code,
+    password,
+  })
   return data
+}
+
+export async function sendEmailCode(
+  email: string,
+  purpose: 'register' | 'bind_email' | 'reset_password',
+): Promise<{ ok: boolean; cooldown_seconds: number }> {
+  const { data } = await http.post<{ ok: boolean; cooldown_seconds: number }>(
+    '/auth/email-code',
+    { email, purpose },
+  )
+  return data
+}
+
+export async function resetPassword(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<void> {
+  await http.post('/auth/reset-password', { email, code, new_password: newPassword })
 }
 
 export async function fetchMe(): Promise<UserOut> {
   const { data } = await http.get<UserOut>('/auth/me')
+  return data
+}
+
+export async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  await http.post('/auth/change-password', {
+    old_password: oldPassword,
+    new_password: newPassword,
+  })
+}
+
+export async function bindEmail(email: string, code: string): Promise<UserOut> {
+  const { data } = await http.post<UserOut>('/auth/email', { email, code })
   return data
 }
 

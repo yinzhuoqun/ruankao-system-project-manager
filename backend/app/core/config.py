@@ -40,6 +40,24 @@ class Settings(BaseSettings):
     register_ip_daily_limit: int = 1      # 同一 IP 每天可注册数
     register_tz_offset_hours: int = 8     # 「每天」按哪个时区切分（东八区）
 
+    # SMTP 邮件：发送邮箱验证码（注册 / 补填邮箱 / 重置密码）；留空则无法发送验证码
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_ssl: bool = True                 # 465 端口用 SSL；587 用 SSL=False + STARTTLS=True
+    smtp_starttls: bool = False
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""                   # 发件地址，留空则用 smtp_username
+    smtp_from_name: str = "软考高项知识库"
+    smtp_timeout_seconds: float = 10
+
+    # 邮箱验证码（注册 / 补填邮箱 / 重置密码）
+    email_code_ttl_minutes: int = 10
+    email_code_cooldown_seconds: int = 60   # 同一邮箱两次发送的最小间隔
+    email_code_max_attempts: int = 5        # 单个验证码最多尝试次数
+    email_code_daily_limit: int = 10        # 同一邮箱每天最多发送次数
+    email_code_ip_daily_limit: int = 20     # 同一 IP 每天最多发送次数
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
@@ -53,6 +71,10 @@ class Settings(BaseSettings):
     @property
     def llm_ready(self) -> bool:
         return bool(self.llm_base_url and self.llm_api_key and self.llm_model)
+
+    @property
+    def smtp_ready(self) -> bool:
+        return bool(self.smtp_host and self.smtp_username and self.smtp_password)
 
 
 @lru_cache

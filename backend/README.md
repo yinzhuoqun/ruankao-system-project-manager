@@ -110,6 +110,16 @@ Copy-Item .env.example .env
 | `EMBEDDING_BATCH_SIZE` | 向量请求批大小 | `32` |
 | `RAG_TOP_K` | 问答召回分段数 | `6` |
 | `RAG_MAX_CONTEXT_CHARS` | 单个分段拼入上下文的字符上限 | `700` |
+| `SMTP_HOST` / `SMTP_PORT` | 发送邮箱验证码的 SMTP 服务器；留空则无法发送验证码 | `smtp.qq.com` / `465` |
+| `SMTP_SSL` / `SMTP_STARTTLS` | 465 端口用 `true`/`false`；587 端口用 `false`/`true` | `true` / `false` |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | 发件邮箱与 SMTP 授权码（QQ/163 邮箱填授权码） | `noreply@qq.com` / `授权码` |
+| `SMTP_FROM` / `SMTP_FROM_NAME` | 发件地址（留空用 `SMTP_USERNAME`）与显示名 | 可留空 |
+| `SMTP_TIMEOUT_SECONDS` | 发送邮件超时（秒） | `10` |
+| `EMAIL_CODE_TTL_MINUTES` | 邮箱验证码有效期（分钟） | `10` |
+| `EMAIL_CODE_COOLDOWN_SECONDS` | 同一邮箱两次发送验证码的最小间隔（秒） | `60` |
+| `EMAIL_CODE_MAX_ATTEMPTS` | 单个验证码最多尝试次数 | `5` |
+| `EMAIL_CODE_DAILY_LIMIT` | 同一邮箱每天最多发送次数 | `10` |
+| `EMAIL_CODE_IP_DAILY_LIMIT` | 同一 IP 每天最多发送次数 | `20` |
 
 ### 4. 解析 Markdown 并入库
 
@@ -144,7 +154,8 @@ Copy-Item .env.example .env
 
 | 表 | 说明 |
 | :--- | :--- |
-| `users` | 用户账号（用户名、PBKDF2 密码哈希） |
+| `users` | 用户账号（用户名、邮箱、PBKDF2 密码哈希） |
+| `email_verifications` | 邮箱验证码（注册 / 补填邮箱 / 重置密码）：只存哈希、有效期、尝试次数 |
 | `chapters` | 24 章目录：所属部分、重要度星级、Day 范围、高频考点速记 `summary_md` |
 | `documents` | 文档：来源路径、分类（`learning / special / reference / comparison / plan`）、Day、章节、内容哈希 |
 | `sections` | 文档内标题树（`##` / `###` / `####`），保存 `breadcrumb` 与小节 Markdown 原文 |
@@ -155,14 +166,18 @@ Copy-Item .env.example .env
 
 ## API 一览
 
-除 `/api/health` 与 `/api/auth/register`、`/api/auth/login` 外，其余接口均需请求头 `Authorization: Bearer <token>`。
+除 `/api/health`、`/api/auth/login`、`/api/auth/register`、`/api/auth/email-code`（`bind_email` 用途除外）、`/api/auth/reset-password` 外，其余接口均需请求头 `Authorization: Bearer <token>`。
 
 | 方法 | 路径 | 说明 |
 | :--- | :--- | :--- |
 | GET | `/api/health` | 健康检查 |
-| POST | `/api/auth/register` | 注册（用户名 3–32 位字母/数字/下划线，密码 ≥ 6 位），返回 token |
+| POST | `/api/auth/email-code` | 发送邮箱验证码 `{email, purpose}`，`purpose` 为 `register` / `bind_email`（需登录）/ `reset_password`；6 位数字，10 分钟有效，有冷却与每日上限 |
+| POST | `/api/auth/register` | 注册：`{username, email, code, password}`（用户名 3–32 位字母/数字/下划线、邮箱验证码、密码 ≥ 6 位），返回 token；邮箱仅用于验证，邮件里不会发送密码 |
 | POST | `/api/auth/login` | 登录，返回 token |
 | GET | `/api/auth/me` | 当前用户信息 |
+| POST | `/api/auth/change-password` | 修改密码：`{old_password, new_password}`（新密码 ≥ 6 位且不能与旧密码相同） |
+| POST | `/api/auth/email` | 老用户补填邮箱：`{email, code}`，仅当前账号无邮箱时可用，`code` 为 `bind_email` 验证码 |
+| POST | `/api/auth/reset-password` | 忘记密码：`{email, code, new_password}`，用 `reset_password` 验证码重置密码 |
 | GET | `/api/chapters` | 按部分分组的章节卡片（含小节数、Day 范围） |
 | GET | `/api/chapters/{code}` | 章节详情：高频考点速记 + 学习内容文档列表，如 `/api/chapters/第8章` |
 | GET | `/api/documents?category=` | 文档列表，可按分类过滤 |

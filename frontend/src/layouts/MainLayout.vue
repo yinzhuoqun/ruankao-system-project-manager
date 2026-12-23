@@ -16,6 +16,10 @@ const activeNav = computed(() => {
   return 'home'
 })
 
+function goProfile() {
+  router.push('/profile')
+}
+
 function logout() {
   auth.logout()
   router.push('/login')
@@ -55,12 +59,13 @@ onMounted(() => {
         <el-dropdown trigger="click">
           <span class="user-chip">
             <el-icon><User /></el-icon>
-            <span>{{ auth.user?.username || '用户' }}</span>
+            <span class="user-name">{{ auth.user?.username || '用户' }}</span>
             <el-icon><ArrowDown /></el-icon>
           </span>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item disabled>已登录：{{ auth.user?.username }}</el-dropdown-item>
+              <el-dropdown-item @click="goProfile">个人中心</el-dropdown-item>
               <el-dropdown-item divided @click="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>

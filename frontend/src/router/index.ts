@@ -31,6 +31,11 @@ const router = createRouter({
           name: 'highlights',
           component: () => import('@/views/HighlightsView.vue'),
         },
+        {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('@/views/ProfileView.vue'),
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

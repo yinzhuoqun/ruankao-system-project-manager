@@ -1,6 +1,7 @@
 export interface UserOut {
   id: number
   username: string
+  email: string | null
   created_at: string
 }
 

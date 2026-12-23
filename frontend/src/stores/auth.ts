@@ -27,12 +27,16 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem('rk_token', token)
       localStorage.setItem('rk_user', JSON.stringify(user))
     },
+    setUser(user: UserOut) {
+      this.user = user
+      localStorage.setItem('rk_user', JSON.stringify(user))
+    },
     async login(username: string, password: string) {
       const res = await apiLogin(username, password)
       this.setAuth(res.access_token, res.user)
     },
-    async register(username: string, password: string) {
-      const res = await apiRegister(username, password)
+    async register(username: string, email: string, code: string, password: string) {
+      const res = await apiRegister(username, email, code, password)
       this.setAuth(res.access_token, res.user)
     },
     async loadMe() {
