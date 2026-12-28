@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import { bindEmail, changePassword, fetchGoalSuggestions, saveStudyGoal } from '@/api'
@@ -8,6 +9,7 @@ import { EMAIL_RE, useEmailCode } from '@/composables/useEmailCode'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const router = useRouter()
 
 const passwordForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 const submitting = ref(false)
@@ -47,10 +49,6 @@ async function loadGoalSuggestions() {
     suggestingGoal.value = false
   }
 }
-
-onMounted(() => {
-  void loadGoalSuggestions()
-})
 
 async function submitGoal() {
   const goal = goalText.value.trim()
@@ -204,6 +202,16 @@ async function submitPassword() {
       </div>
     </section>
 
+    <section v-if="auth.user?.is_admin" class="profile-card profile-admin-card">
+      <div>
+        <h2 class="profile-section-title">站点管理</h2>
+        <p class="profile-section-tip">
+          管理站点用户：禁止登录、禁止使用 AI，查看各用户的 AI 使用情况。
+        </p>
+      </div>
+      <el-button type="primary" @click="router.push('/admin')">进入站点管理</el-button>
+    </section>
+
     <section class="profile-card">
       <h2 class="profile-section-title">我的学习目标</h2>
       <p class="profile-section-tip">
@@ -225,17 +233,16 @@ async function submitPassword() {
           <el-button type="primary" :loading="savingGoal" native-type="submit">保存目标</el-button>
         </div>
       </form>
-      <div v-if="suggestingGoal || goalSuggestions.length" class="goal-suggestions">
+      <div class="goal-suggestions">
         <div class="goal-suggestions-head">
           <span>AI 推荐鼓励语（点击填入）</span>
-          <button
-            class="goal-suggestions-refresh"
-            type="button"
-            :disabled="suggestingGoal"
+          <el-button
+            size="small"
+            :loading="suggestingGoal"
             @click="loadGoalSuggestions"
           >
-            {{ suggestingGoal ? '生成中...' : '换一批' }}
-          </button>
+            {{ goalSuggestions.length ? '换一批' : '生成鼓励语' }}
+          </el-button>
         </div>
         <div v-if="goalSuggestions.length" class="goal-suggestions-list">
           <button
@@ -249,7 +256,9 @@ async function submitPassword() {
             {{ item }}
           </button>
         </div>
-        <div v-else class="goal-suggestions-tip">AI 正在想几句合适的鼓励语...</div>
+        <div v-else class="goal-suggestions-tip">
+          {{ suggestingGoal ? 'AI 正在想几句合适的鼓励语...' : '点击「生成鼓励语」后才会调用 AI 生成，不点击不消耗 token' }}
+        </div>
       </div>
     </section>
 

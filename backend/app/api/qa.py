@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import ensure_ai_enabled, get_current_user, get_db
 from app.core.config import settings
 from app.db.base import SessionLocal
 from app.db.models import Chapter, Conversation, Message, User, utcnow
@@ -19,6 +19,7 @@ from app.schemas.qa import (
     QaRequest,
     QaSuggestionsOut,
 )
+from app.services.ai_usage import record_ai_usage
 from app.services.llm import LLMError, complete_chat, stream_chat
 from app.services.rag import build_citations, build_messages, sse_event
 from app.services.retrieval import retrieve_for_rag
@@ -84,8 +85,10 @@ def _parse_qa_suggestions(text: str) -> list[str]:
 @router.get("/qa/suggestions", response_model=QaSuggestionsOut)
 async def qa_suggestions(
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> QaSuggestionsOut:
     """按小时缓存的默认推荐问题：仅在用户触发请求时生成，未触发不会变化。"""
+    ensure_ai_enabled(user)
     global _suggestion_cache_hour, _suggestion_cache_items, _suggestion_cache_source
     hour_key, hour_epoch = _hour_bucket()
     async with _suggestion_lock:
@@ -98,6 +101,8 @@ async def qa_suggestions(
         items: list[str] = []
         source = "fallback"
         if settings.llm_ready:
+            record_ai_usage(db, user.id, "qa_suggestions", settings.llm_model or None)
+            db.commit()
             messages = [
                 {
                     "role": "system",
@@ -184,6 +189,7 @@ def qa_stream(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
+    ensure_ai_enabled(user)
     question = payload.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="问题不能为空")
@@ -223,6 +229,7 @@ def qa_stream(
         )
     )
     conv.updated_at = utcnow()
+    record_ai_usage(db, user.id, "qa", settings.llm_model or None, question)
     db.commit()
     conversation_id = conv.id
 

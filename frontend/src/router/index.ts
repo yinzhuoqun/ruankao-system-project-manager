@@ -41,6 +41,11 @@ const router = createRouter({
           name: 'profile',
           component: () => import('@/views/ProfileView.vue'),
         },
+        {
+          path: 'admin',
+          name: 'admin',
+          component: () => import('@/views/AdminView.vue'),
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
@@ -59,6 +64,15 @@ router.beforeEach((to) => {
   }
   if (to.name === 'login' && token) {
     return { name: 'home' }
+  }
+  if (to.name === 'admin') {
+    let isAdmin = false
+    try {
+      isAdmin = Boolean(JSON.parse(localStorage.getItem('rk_user') || '{}').is_admin)
+    } catch {
+      isAdmin = false
+    }
+    if (!isAdmin) return { name: 'profile' }
   }
   return true
 })

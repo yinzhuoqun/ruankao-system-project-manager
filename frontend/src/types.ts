@@ -3,6 +3,7 @@ export interface UserOut {
   username: string
   email: string | null
   goal: string
+  is_admin: boolean
   created_at: string
 }
 
@@ -217,4 +218,36 @@ export interface MessageOut {
 export interface ConversationDetail {
   conversation: ConversationOut
   messages: MessageOut[]
+}
+
+export interface AdminUserOut {
+  id: number
+  username: string
+  email: string | null
+  goal: string
+  created_at: string
+  is_admin: boolean
+  login_disabled: boolean
+  ai_disabled: boolean
+  ai_call_count: number
+  ai_scene_counts: Record<string, number>
+  last_ai_at: string | null
+  conversation_count: number
+  message_count: number
+}
+
+export interface AdminUserUpdate {
+  is_admin?: boolean
+  login_disabled?: boolean
+  ai_disabled?: boolean
+}
+
+export interface AiUsageLogOut {
+  id: number
+  user_id: number
+  username: string
+  scene: string
+  model: string | null
+  detail: string
+  created_at: string
 }

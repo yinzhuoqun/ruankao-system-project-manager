@@ -1,5 +1,8 @@
 import { http } from './http'
 import type {
+  AdminUserOut,
+  AdminUserUpdate,
+  AiUsageLogOut,
   ChapterDetail,
   ChaptersResponse,
   ConversationDetail,
@@ -201,4 +204,27 @@ export async function fetchConversation(id: number): Promise<ConversationDetail>
 
 export async function deleteConversation(id: number): Promise<void> {
   await http.delete(`/conversations/${id}`)
+}
+
+export async function fetchAdminUsers(): Promise<AdminUserOut[]> {
+  const { data } = await http.get<AdminUserOut[]>('/admin/users')
+  return data
+}
+
+export async function updateAdminUser(
+  userId: number,
+  payload: AdminUserUpdate,
+): Promise<AdminUserOut> {
+  const { data } = await http.patch<AdminUserOut>(`/admin/users/${userId}`, payload)
+  return data
+}
+
+export async function fetchAdminAiUsage(
+  userId: number,
+  limit = 50,
+): Promise<AiUsageLogOut[]> {
+  const { data } = await http.get<AiUsageLogOut[]>('/admin/ai-usage', {
+    params: { user_id: userId, limit },
+  })
+  return data
 }

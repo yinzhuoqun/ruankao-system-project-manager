@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     ForeignKey,
@@ -31,6 +32,29 @@ class User(Base):
     register_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     # 学习目标 / 自我鼓励语，展示在学习排行榜
     goal: Mapped[str] = mapped_column(String(60), default="", nullable=False)
+    # 站点管理：管理员权限与禁止用户登录 / 禁止使用 AI
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    login_disabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ai_disabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class AiUsageLog(Base):
+    """AI 使用记录：按用户记录调用 AI 的场景，用于站点管理查看。"""
+
+    __tablename__ = "ai_usage_logs"
+    __table_args__ = (
+        Index("ix_ai_usage_logs_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # qa / qa_suggestions / goal_suggestions
+    scene: Mapped[str] = mapped_column(String(32), nullable=False)
+    model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    detail: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 

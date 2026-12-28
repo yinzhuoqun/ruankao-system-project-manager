@@ -37,4 +37,23 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="用户不存在"
         )
+    if user.login_disabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="该账号已被管理员禁止登录"
+        )
     return user
+
+
+def get_admin_user(user: User = Depends(get_current_user)) -> User:
+    if not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="仅管理员可访问站点管理"
+        )
+    return user
+
+
+def ensure_ai_enabled(user: User) -> None:
+    if user.ai_disabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="该账号已被管理员禁止使用 AI 功能"
+        )

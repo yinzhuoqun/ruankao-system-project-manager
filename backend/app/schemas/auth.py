@@ -56,6 +56,7 @@ class UserOut(BaseModel):
     username: str
     email: str | None = None
     goal: str = ""
+    is_admin: bool = False
     created_at: datetime
 
     model_config = {"from_attributes": True}

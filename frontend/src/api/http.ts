@@ -23,6 +23,16 @@ http.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+    if (error.response?.status === 403) {
+      const detail = (error.response.data as { detail?: unknown } | undefined)?.detail
+      if (typeof detail === 'string' && detail.includes('禁止登录')) {
+        localStorage.removeItem('rk_token')
+        localStorage.removeItem('rk_user')
+        if (!window.location.pathname.startsWith('/login')) {
+          window.location.href = '/login'
+        }
+      }
+    }
     return Promise.reject(error)
   },
 )

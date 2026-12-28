@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import bearer_scheme, get_current_user, get_db
+from app.api.deps import bearer_scheme, ensure_ai_enabled, get_current_user, get_db
 from app.core.config import settings
 from app.core.security import (
     create_access_token,
@@ -30,6 +30,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserOut,
 )
+from app.services.ai_usage import record_ai_usage
 from app.services.llm import LLMError, complete_chat
 from app.services.mail import send_verify_code_email
 
@@ -250,6 +251,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     user = db.scalar(select(User).where(User.username == username))
     if user is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=400, detail="用户名或密码错误")
+    if user.login_disabled:
+        raise HTTPException(status_code=403, detail="该账号已被管理员禁止登录")
     token = create_access_token(user.id, user.username)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 
@@ -332,10 +335,14 @@ def _parse_goal_suggestions(text: str) -> list[str]:
 @router.post("/goal/suggestions", response_model=GoalSuggestionsOut)
 async def goal_suggestions(
     user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> GoalSuggestionsOut:
     """AI 生成几句适合备考场景的学习目标 / 鼓励语，未配置大模型时使用内置文案。"""
+    ensure_ai_enabled(user)
     items: list[str] = []
     if settings.llm_ready:
+        record_ai_usage(db, user.id, "goal_suggestions", settings.llm_model or None)
+        db.commit()
         messages = [
             {
                 "role": "system",
