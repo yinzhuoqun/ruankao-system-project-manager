@@ -1140,6 +1140,9 @@ h4.section-heading {
 }
 
 .note-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-2);
@@ -1149,6 +1152,14 @@ h4.section-heading {
   line-height: 1.5;
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.note-cat-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(24, 39, 32, 0.1);
 }
 
 .note-cat-pill:hover {
@@ -1190,6 +1201,18 @@ h4.section-heading {
   --note-edge: #e0a800;
 }
 
+.note-card-orange {
+  --note-edge: #d9480f;
+}
+
+.note-card-red {
+  --note-edge: #e03131;
+}
+
+.note-card-gray {
+  --note-edge: #868e96;
+}
+
 .note-card-green {
   --note-edge: #2f9e44;
 }
@@ -1214,7 +1237,45 @@ h4.section-heading {
 
 .note-cat-badge {
   flex: 0 0 auto;
+  display: inline-block;
   margin-top: 1px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* 分类徽标与正文标记同色系：考点-黄 / 必备-橙 / 易错-红 / 疑问-蓝 / 待复习-紫 / 其他-灰 */
+.note-cat-badge.note-cat-key {
+  background: #fff3bf;
+  color: #8a5a00;
+}
+
+.note-cat-badge.note-cat-must {
+  background: #ffe8cc;
+  color: #b34700;
+}
+
+.note-cat-badge.note-cat-error {
+  background: #ffe3e3;
+  color: #c92a2a;
+}
+
+.note-cat-badge.note-cat-question {
+  background: #dbeaff;
+  color: #1864ab;
+}
+
+.note-cat-badge.note-cat-review {
+  background: #ece2ff;
+  color: #5f3dc4;
+}
+
+.note-cat-badge.note-cat-other {
+  background: #eceff1;
+  color: #495057;
 }
 
 .note-card-head .note-quote {
@@ -1270,32 +1331,28 @@ h4.section-heading {
   padding-top: 2px;
 }
 
-.note-colors {
+.note-actions-color {
   display: inline-flex;
+  align-items: center;
   gap: 5px;
-}
-
-.note-color-btn {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  transition: transform 0.12s, box-shadow 0.12s;
-  box-shadow: inset 0 0 0 1px rgba(24, 39, 32, 0.08);
-}
-
-.note-color-btn:hover {
-  transform: scale(1.12);
-}
-
-.note-color-btn.active {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--primary);
+  font-size: 12px;
+  color: var(--text-3);
 }
 
 .note-dot-yellow {
   background: #ffd43b;
+}
+
+.note-dot-orange {
+  background: #ff922b;
+}
+
+.note-dot-red {
+  background: #ff6b6b;
+}
+
+.note-dot-gray {
+  background: #adb5bd;
 }
 
 .note-dot-green {
@@ -1453,7 +1510,11 @@ h4.section-heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
+}
+
+.note-menu-cats .note-cat-pill {
+  padding: 2px 7px;
 }
 
 .note-menu-cats-label {
@@ -1489,14 +1550,10 @@ h4.section-heading {
   margin-top: 2px;
 }
 
-.note-menu-colors {
-  display: flex;
+.note-menu-legend {
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-}
-
-.note-menu-color-label {
-  margin-left: 2px;
+  gap: 5px;
   font-size: 12px;
   color: var(--text-3);
 }
@@ -1538,6 +1595,21 @@ mark.user-note-mark {
 mark.user-note-mark.note-color-yellow {
   --note-bg: #ffec99;
   --note-edge: #e0a800;
+}
+
+mark.user-note-mark.note-color-orange {
+  --note-bg: #ffd8a8;
+  --note-edge: #d9480f;
+}
+
+mark.user-note-mark.note-color-red {
+  --note-bg: #ffc9c9;
+  --note-edge: #e03131;
+}
+
+mark.user-note-mark.note-color-gray {
+  --note-bg: #e9ecef;
+  --note-edge: #868e96;
 }
 
 mark.user-note-mark.note-color-green {

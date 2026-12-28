@@ -104,8 +104,8 @@ export interface HighlightsResponse {
   items: HighlightOut[]
 }
 
-export type NoteColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple'
-export type NoteCategory = '重点' | '易错' | '疑问' | '待复习' | '其他'
+export type NoteColor = 'yellow' | 'orange' | 'red' | 'gray' | 'green' | 'blue' | 'pink' | 'purple'
+export type NoteCategory = '考点' | '必备' | '易错' | '疑问' | '待复习' | '其他'
 
 export interface UserNoteOut {
   id: number
@@ -127,7 +127,6 @@ export interface UserNoteCreatePayload {
   end_offset: number
   quote: string
   note: string
-  color: NoteColor
   category: NoteCategory
 }
 

@@ -72,33 +72,47 @@ interface ResolvedRange {
 
 const MAX_QUOTE_LEN = 1000
 const MAX_NOTE_LEN = 2000
-const NOTE_COLORS: Array<{ key: NoteColor; label: string }> = [
-  { key: 'yellow', label: '黄色' },
-  { key: 'green', label: '绿色' },
-  { key: 'blue', label: '蓝色' },
-  { key: 'pink', label: '粉色' },
-  { key: 'purple', label: '紫色' },
-]
-const NOTE_CATEGORIES: NoteCategory[] = ['重点', '易错', '疑问', '待复习', '其他']
+const NOTE_CATEGORIES: NoteCategory[] = ['考点', '必备', '易错', '疑问', '待复习', '其他']
+// 分类与标记颜色一一对应，看到颜色即可判断笔记类型
+const CATEGORY_COLORS: Record<NoteCategory, NoteColor> = {
+  考点: 'yellow',
+  必备: 'orange',
+  易错: 'red',
+  疑问: 'blue',
+  待复习: 'purple',
+  其他: 'gray',
+}
+const COLOR_LABELS: Record<NoteColor, string> = {
+  yellow: '黄色',
+  orange: '橙色',
+  red: '红色',
+  gray: '灰色',
+  green: '绿色',
+  blue: '蓝色',
+  pink: '粉色',
+  purple: '紫色',
+}
 
 const notes = ref<UserNoteOut[]>([])
 const sideTab = ref<'highlights' | 'notes'>('highlights')
 const activeNoteId = ref<number | null>(null)
 const editingNoteId = ref<number | null>(null)
 const editingNoteText = ref('')
-const editingNoteCategory = ref<NoteCategory>('重点')
+const editingNoteCategory = ref<NoteCategory>('考点')
 const activeNoteCategory = ref<'全部' | NoteCategory>('全部')
 const noteBusyId = ref<number | null>(null)
 
 const menuOpen = ref(false)
 const menuX = ref(0)
 const menuY = ref(0)
-const menuColor = ref<NoteColor>('yellow')
-const menuCategory = ref<NoteCategory>('重点')
+const menuCategory = ref<NoteCategory>('考点')
 const menuText = ref('')
 const menuQuote = ref('')
 const menuSaving = ref(false)
 let pendingSelection: PendingSelection | null = null
+
+const menuCategoryColor = computed(() => categoryColor(menuCategory.value))
+const menuCategoryColorLabel = computed(() => COLOR_LABELS[menuCategoryColor.value])
 
 /* ---------- 学习时长统计（学习排行榜数据来源） ---------- */
 
@@ -210,26 +224,8 @@ const filteredNotes = computed(() => {
   return notes.value.filter((item) => item.category === activeNoteCategory.value)
 })
 
-function colorLabel(color: NoteColor) {
-  return NOTE_COLORS.find((item) => item.key === color)?.label || '黄色'
-}
-
-function lastNoteColor(): NoteColor {
-  try {
-    const saved = localStorage.getItem('rk_note_color') as NoteColor | null
-    if (saved && NOTE_COLORS.some((item) => item.key === saved)) return saved
-  } catch {
-    // 忽略本地存储不可用
-  }
-  return 'yellow'
-}
-
-function rememberNoteColor(color: NoteColor) {
-  try {
-    localStorage.setItem('rk_note_color', color)
-  } catch {
-    // 忽略本地存储不可用
-  }
+function categoryColor(category: NoteCategory | string): NoteColor {
+  return CATEGORY_COLORS[category as NoteCategory] || 'yellow'
 }
 
 function lastNoteCategory(): NoteCategory {
@@ -239,7 +235,7 @@ function lastNoteCategory(): NoteCategory {
   } catch {
     // 忽略本地存储不可用
   }
-  return '重点'
+  return '考点'
 }
 
 function rememberNoteCategory(category: NoteCategory) {
@@ -252,13 +248,14 @@ function rememberNoteCategory(category: NoteCategory) {
 
 function categoryClass(category: string) {
   const map: Record<string, string> = {
-    重点: 'exam',
-    易错: 'pitfall',
-    疑问: 'compare',
-    待复习: 'mnemonic',
-    其他: 'note',
+    考点: 'key',
+    必备: 'must',
+    易错: 'error',
+    疑问: 'question',
+    待复习: 'review',
+    其他: 'other',
   }
-  return map[category] || 'note'
+  return map[category] || 'other'
 }
 
 function orderNotes(list: UserNoteOut[]): UserNoteOut[] {
@@ -503,7 +500,6 @@ async function openNoteMenu(pending: PendingSelection, x: number, y: number) {
   pendingSelection = pending
   menuQuote.value = pending.quote
   menuText.value = ''
-  menuColor.value = lastNoteColor()
   menuCategory.value = lastNoteCategory()
   menuSaving.value = false
   menuX.value = x
@@ -635,10 +631,8 @@ async function saveNoteFromMenu() {
       end_offset: selection.end,
       quote: selection.quote,
       note: text,
-      color: menuColor.value,
       category: menuCategory.value,
     })
-    rememberNoteColor(created.color)
     rememberNoteCategory(created.category)
     notes.value = orderNotes([...notes.value, created])
     closeNoteMenu()
@@ -700,7 +694,7 @@ async function startEditNote(note: UserNoteOut) {
 function cancelEditNote() {
   editingNoteId.value = null
   editingNoteText.value = ''
-  editingNoteCategory.value = '重点'
+  editingNoteCategory.value = '考点'
 }
 
 async function saveEditNote(note: UserNoteOut) {
@@ -718,22 +712,9 @@ async function saveEditNote(note: UserNoteOut) {
     })
     replaceNote(updated)
     cancelEditNote()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '保存笔记失败'))
-  } finally {
-    noteBusyId.value = null
-  }
-}
-
-async function changeNoteColor(note: UserNoteOut, color: NoteColor) {
-  if (note.color === color || noteBusyId.value != null) return
-  noteBusyId.value = note.id
-  try {
-    const updated = await updateNote(note.id, { color })
-    replaceNote(updated)
     await refreshNoteMarks()
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error, '修改颜色失败'))
+    ElMessage.error(apiErrorMessage(error, '保存笔记失败'))
   } finally {
     noteBusyId.value = null
   }
@@ -1161,7 +1142,7 @@ onBeforeUnmount(() => {
                 :data-note-card="note.id"
               >
                 <div class="note-card-head">
-                  <span class="hl-badge note-cat-badge" :class="`hl-${categoryClass(note.category)}`">
+                  <span class="note-cat-badge" :class="`note-cat-${categoryClass(note.category)}`">
                     {{ note.category }}
                   </span>
                   <button class="note-quote" @click="jumpToNote(note)">
@@ -1179,6 +1160,7 @@ onBeforeUnmount(() => {
                       type="button"
                       @click.stop="editingNoteCategory = cat"
                     >
+                      <span class="note-cat-dot" :class="`note-dot-${categoryColor(cat)}`"></span>
                       {{ cat }}
                     </button>
                   </div>
@@ -1205,20 +1187,12 @@ onBeforeUnmount(() => {
 
                 <template v-else>
                   <p v-if="note.note" class="note-text">{{ note.note }}</p>
-                  <p v-else class="note-text note-text-empty">仅标注颜色，点击编辑可补充笔记</p>
+                  <p v-else class="note-text note-text-empty">仅标注了分类，点击编辑可补充笔记</p>
                   <div class="note-actions" @click.stop>
-                    <div class="note-colors">
-                      <button
-                        v-for="color in NOTE_COLORS"
-                        :key="color.key"
-                        class="note-color-btn"
-                        :class="[`note-dot-${color.key}`, { active: note.color === color.key }]"
-                        type="button"
-                        :title="color.label"
-                        :aria-label="`标记为${color.label}`"
-                        @click.stop="changeNoteColor(note, color.key)"
-                      ></button>
-                    </div>
+                    <span class="note-actions-color">
+                      <span class="note-cat-dot" :class="`note-dot-${note.color}`"></span>
+                      {{ note.category }} · {{ COLOR_LABELS[note.color] || '黄色' }}
+                    </span>
                     <div class="note-btns">
                       <button
                         class="note-link-btn"
@@ -1281,22 +1255,14 @@ onBeforeUnmount(() => {
             type="button"
             @click="menuCategory = cat"
           >
+            <span class="note-cat-dot" :class="`note-dot-${categoryColor(cat)}`"></span>
             {{ cat }}
           </button>
         </div>
         <div class="note-menu-foot">
-          <div class="note-menu-colors">
-            <button
-              v-for="color in NOTE_COLORS"
-              :key="color.key"
-              class="note-color-btn"
-              :class="[`note-dot-${color.key}`, { active: menuColor === color.key }]"
-              type="button"
-              :title="color.label"
-              :aria-label="`标记为${color.label}`"
-              @click="menuColor = color.key"
-            ></button>
-            <span class="note-menu-color-label">{{ colorLabel(menuColor) }}</span>
+          <div class="note-menu-legend">
+            <span class="note-cat-dot" :class="`note-dot-${menuCategoryColor}`"></span>
+            <span>{{ menuCategory }} · {{ menuCategoryColorLabel }}标记</span>
           </div>
           <div class="note-menu-actions">
             <button class="note-btn" type="button" @click="closeNoteMenu">取消</button>

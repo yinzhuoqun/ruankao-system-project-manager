@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.db.models import Document, Section, User, UserNote
-from app.schemas.notes import UserNoteCreate, UserNoteOut, UserNoteUpdate
+from app.schemas.notes import CATEGORY_COLORS, UserNoteCreate, UserNoteOut, UserNoteUpdate
 
 router = APIRouter(tags=["notes"])
 
@@ -63,7 +63,7 @@ def create_document_note(
         end_offset=payload.end_offset,
         quote=payload.quote,
         note=payload.note.strip(),
-        color=payload.color,
+        color=CATEGORY_COLORS[payload.category],
         category=payload.category,
     )
     db.add(note)
@@ -82,10 +82,9 @@ def update_note(
     note = get_owned_note(db, note_id, user)
     if payload.note is not None:
         note.note = payload.note.strip()
-    if payload.color is not None:
-        note.color = payload.color
     if payload.category is not None:
         note.category = payload.category
+        note.color = CATEGORY_COLORS[payload.category]
     db.commit()
     db.refresh(note)
     return UserNoteOut.model_validate(note)

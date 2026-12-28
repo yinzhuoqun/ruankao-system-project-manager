@@ -161,7 +161,7 @@ Copy-Item .env.example .env
 | `sections` | 文档内标题树（`##` / `###` / `####`），保存 `breadcrumb` 与小节 Markdown 原文 |
 | `chunks` | 检索分段：内容、标签（口诀/考点等）、`content_hash`、向量 `embedding`（float32 字节，`VARBINARY`），`content` 建有 ngram 全文索引 |
 | `highlights` | 结构化速记点：类型（口诀 / 考点 / 易错 / 辨析 / 公式）、内容、所属小节 |
-| `user_notes` | 用户笔记：按账号保存选中的文字、起止偏移、颜色（黄 / 绿 / 蓝 / 粉 / 紫）、分类（重点 / 易错 / 疑问 / 待复习 / 其他）与笔记内容 |
+| `user_notes` | 用户笔记：按账号保存选中的文字、起止偏移、分类（考点-黄 / 必备-橙 / 易错-红 / 疑问-蓝 / 待复习-紫 / 其他-灰，颜色由分类自动派生）与笔记内容 |
 | `study_logs` | 学习时长：按用户 + 文档 + 日期（东八区）累计秒数，用于个人统计与学习排行榜 |
 | `embedding_cache` | 向量缓存：`content_hash + model` → 向量，增量入库时复用 |
 | `conversations` / `messages` | 会话与消息（按用户隔离，助手消息保存引用 `citations` JSON 与模型名） |
@@ -185,8 +185,8 @@ Copy-Item .env.example .env
 | GET | `/api/documents?category=` | 文档列表，可按分类过滤 |
 | GET | `/api/documents/{id}` | 文档详情：小节内容、速记点、上一篇/下一篇 |
 | GET | `/api/documents/{id}/notes` | 当前用户在本文档的笔记列表 |
-| POST | `/api/documents/{id}/notes` | 新建笔记：`{section_id?, start_offset, end_offset, quote, note?, color?, category?}`，`section_id` 为空表示导语，`category` 默认"重点" |
-| PATCH | `/api/notes/{note_id}` | 修改自己的笔记：`{note?, color?, category?}` |
+| POST | `/api/documents/{id}/notes` | 新建笔记：`{section_id?, start_offset, end_offset, quote, note?, category?}`，`section_id` 为空表示导语，`category` 默认"考点"，颜色按分类自动生成 |
+| PATCH | `/api/notes/{note_id}` | 修改自己的笔记：`{note?, category?}`，修改分类会同步更新颜色 |
 | DELETE | `/api/notes/{note_id}` | 删除自己的笔记 |
 | POST | `/api/study/heartbeat` | 上报学习时长增量：`{document_id, seconds}`（1–600 秒），按东八区日期累计并返回统计 |
 | GET | `/api/study/summary?document_id=` | 当前用户学习统计：今日、当前文档今日/累计、历史累计秒数 |

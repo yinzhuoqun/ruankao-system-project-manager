@@ -9,7 +9,6 @@ import type {
   HighlightsResponse,
   MetaResponse,
   NoteCategory,
-  NoteColor,
   SearchResponse,
   StudySummaryOut,
   TokenResponse,
@@ -121,7 +120,7 @@ export async function createDocumentNote(
 
 export async function updateNote(
   noteId: number,
-  payload: { note?: string; color?: NoteColor; category?: NoteCategory },
+  payload: { note?: string; category?: NoteCategory },
 ): Promise<UserNoteOut> {
   const { data } = await http.patch<UserNoteOut>(`/notes/${noteId}`, payload)
   return data

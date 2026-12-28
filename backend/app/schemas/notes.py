@@ -3,8 +3,16 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-NoteColor = Literal["yellow", "green", "blue", "pink", "purple"]
-NoteCategory = Literal["重点", "易错", "疑问", "待复习", "其他"]
+NoteCategory = Literal["考点", "必备", "易错", "疑问", "待复习", "其他"]
+# 分类与标记颜色一一对应，看到颜色即可判断笔记类型
+CATEGORY_COLORS: dict[str, str] = {
+    "考点": "yellow",
+    "必备": "orange",
+    "易错": "red",
+    "疑问": "blue",
+    "待复习": "purple",
+    "其他": "gray",
+}
 
 
 class UserNoteCreate(BaseModel):
@@ -13,8 +21,7 @@ class UserNoteCreate(BaseModel):
     end_offset: int = Field(ge=1)
     quote: str = Field(min_length=1, max_length=1000)
     note: str = Field(default="", max_length=2000)
-    color: NoteColor = "yellow"
-    category: NoteCategory = "重点"
+    category: NoteCategory = "考点"
 
     @field_validator("quote")
     @classmethod
@@ -33,7 +40,6 @@ class UserNoteCreate(BaseModel):
 
 class UserNoteUpdate(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
-    color: NoteColor | None = None
     category: NoteCategory | None = None
 
 

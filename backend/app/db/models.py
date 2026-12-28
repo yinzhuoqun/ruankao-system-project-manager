@@ -173,8 +173,8 @@ class UserNote(Base):
     quote: Mapped[str] = mapped_column(String(1000), nullable=False)
     note: Mapped[str] = mapped_column(String(2000), default="", nullable=False)
     color: Mapped[str] = mapped_column(String(16), default="yellow", nullable=False)
-    # 重点 / 易错 / 疑问 / 待复习 / 其他
-    category: Mapped[str] = mapped_column(String(16), default="重点", nullable=False)
+    # 考点 / 必备 / 易错 / 疑问 / 待复习 / 其他
+    category: Mapped[str] = mapped_column(String(16), default="考点", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
