@@ -226,6 +226,7 @@ export interface AdminUserOut {
   email: string | null
   goal: string
   created_at: string
+  last_seen_at: string | null
   is_admin: boolean
   login_disabled: boolean
   ai_disabled: boolean

@@ -161,6 +161,7 @@ onMounted(() => {
               <th>ID</th>
               <th>用户</th>
               <th>注册时间</th>
+              <th>最近来访</th>
               <th>AI 使用情况</th>
               <th>最近使用</th>
               <th>管理员</th>
@@ -182,6 +183,7 @@ onMounted(() => {
                 </div>
               </td>
               <td class="admin-muted">{{ formatTime(user.created_at) }}</td>
+              <td class="admin-muted">{{ formatTime(user.last_seen_at) }}</td>
               <td>
                 <div class="admin-usage-cell">
                   <span class="admin-usage-count">{{ user.ai_call_count }} 次</span>
@@ -218,7 +220,7 @@ onMounted(() => {
               </td>
             </tr>
             <tr v-if="!loading && !users.length">
-              <td colspan="9" class="admin-empty">暂无用户</td>
+              <td colspan="10" class="admin-empty">暂无用户</td>
             </tr>
           </tbody>
         </table>

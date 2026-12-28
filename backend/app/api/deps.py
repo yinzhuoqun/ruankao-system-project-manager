@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.db.base import SessionLocal
-from app.db.models import User
+from app.db.models import User, utcnow
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -41,6 +41,11 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="该账号已被管理员禁止登录"
         )
+    # 记录最近来访时间，60 秒内不重复写库
+    now = utcnow()
+    if user.last_seen_at is None or (now - user.last_seen_at).total_seconds() >= 60:
+        user.last_seen_at = now
+        db.commit()
     return user
 
 

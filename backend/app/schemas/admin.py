@@ -9,6 +9,7 @@ class AdminUserOut(BaseModel):
     email: str | None = None
     goal: str = ""
     created_at: datetime
+    last_seen_at: datetime | None = None
     is_admin: bool = False
     login_disabled: bool = False
     ai_disabled: bool = False

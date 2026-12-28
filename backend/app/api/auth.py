@@ -253,6 +253,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
         raise HTTPException(status_code=400, detail="用户名或密码错误")
     if user.login_disabled:
         raise HTTPException(status_code=403, detail="该账号已被管理员禁止登录")
+    user.last_seen_at = utcnow()
+    db.commit()
     token = create_access_token(user.id, user.username)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 

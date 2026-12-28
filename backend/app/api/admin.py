@@ -56,6 +56,7 @@ def _build_user_outs(db: Session, users: list[User]) -> list[AdminUserOut]:
                 email=item.email,
                 goal=item.goal or "",
                 created_at=item.created_at,
+                last_seen_at=item.last_seen_at,
                 is_admin=bool(item.is_admin),
                 login_disabled=bool(item.login_disabled),
                 ai_disabled=bool(item.ai_disabled),

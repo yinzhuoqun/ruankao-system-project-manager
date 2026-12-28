@@ -36,6 +36,8 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     login_disabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     ai_disabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 用户最近一次访问站点的时间
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 
