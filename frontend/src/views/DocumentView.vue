@@ -121,6 +121,8 @@ const menuCategoryColorLabel = computed(() => COLOR_LABELS[menuCategoryColor.val
 /* ---------- 学习时长统计（学习排行榜数据来源） ---------- */
 
 const STUDY_FLUSH_SECONDS = 15
+// 单次学习不足 1 分钟不记录，避免只是打开页面被计入排行榜
+const STUDY_MIN_SESSION_SECONDS = 60
 const STUDY_IDLE_MS = 5 * 60 * 1000
 const STUDY_ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'wheel']
 
@@ -169,13 +171,19 @@ function tickStudy() {
   if (Date.now() - studyLastActivityAt >= STUDY_IDLE_MS) return
   studyPending.value += 1
   studySession.value += 1
-  if (studyPending.value >= STUDY_FLUSH_SECONDS) void flushStudyTime()
+  if (
+    studySession.value >= STUDY_MIN_SESSION_SECONDS &&
+    studyPending.value >= STUDY_FLUSH_SECONDS
+  ) {
+    void flushStudyTime()
+  }
 }
 
 function flushStudyTime(): Promise<void> {
   const docId = studyDocId
   const seconds = studyPending.value
   if (docId == null || seconds <= 0) return Promise.resolve()
+  if (studySession.value < STUDY_MIN_SESSION_SECONDS) return Promise.resolve()
   studyPending.value = 0
   return reportStudyTime(docId, seconds)
     .then((res) => {
@@ -187,6 +195,7 @@ function flushStudyTime(): Promise<void> {
 }
 
 function flushStudyTimeOnUnload() {
+  if (studySession.value < STUDY_MIN_SESSION_SECONDS) return
   const docId = studyDocId
   const seconds = studyPending.value
   if (docId == null || seconds <= 0) return
