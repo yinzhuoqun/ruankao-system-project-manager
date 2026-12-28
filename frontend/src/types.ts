@@ -102,6 +102,33 @@ export interface HighlightsResponse {
   items: HighlightOut[]
 }
 
+export type NoteColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple'
+export type NoteCategory = '重点' | '易错' | '疑问' | '待复习' | '其他'
+
+export interface UserNoteOut {
+  id: number
+  document_id: number
+  section_id: number | null
+  start_offset: number
+  end_offset: number
+  quote: string
+  note: string
+  color: NoteColor
+  category: NoteCategory
+  created_at: string
+  updated_at: string
+}
+
+export interface UserNoteCreatePayload {
+  section_id: number | null
+  start_offset: number
+  end_offset: number
+  quote: string
+  note: string
+  color: NoteColor
+  category: NoteCategory
+}
+
 export interface MetaResponse {
   chapter_count: number
   document_count: number

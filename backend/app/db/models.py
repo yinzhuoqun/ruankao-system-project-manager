@@ -138,6 +138,39 @@ class Highlight(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
+class UserNote(Base):
+    """用户笔记：按账号记录文档中选中文字的颜色标注与笔记内容。"""
+
+    __tablename__ = "user_notes"
+    __table_args__ = (
+        Index("ix_user_notes_user_document", "user_id", "document_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # 为空表示文档开头的导语部分
+    section_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sections.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    # 选区在所属小节渲染后纯文本中的起止偏移
+    start_offset: Mapped[int] = mapped_column(Integer, nullable=False)
+    end_offset: Mapped[int] = mapped_column(Integer, nullable=False)
+    quote: Mapped[str] = mapped_column(String(1000), nullable=False)
+    note: Mapped[str] = mapped_column(String(2000), default="", nullable=False)
+    color: Mapped[str] = mapped_column(String(16), default="yellow", nullable=False)
+    # 重点 / 易错 / 疑问 / 待复习 / 其他
+    category: Mapped[str] = mapped_column(String(16), default="重点", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class EmbeddingCache(Base):
     __tablename__ = "embedding_cache"
 

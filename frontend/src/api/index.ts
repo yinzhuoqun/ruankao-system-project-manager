@@ -8,8 +8,12 @@ import type {
   DocumentSummary,
   HighlightsResponse,
   MetaResponse,
+  NoteCategory,
+  NoteColor,
   SearchResponse,
   TokenResponse,
+  UserNoteCreatePayload,
+  UserNoteOut,
   UserOut,
 } from '@/types'
 
@@ -99,6 +103,31 @@ export async function searchKnowledge(params: {
 }): Promise<SearchResponse> {
   const { data } = await http.get<SearchResponse>('/search', { params })
   return data
+}
+
+export async function fetchDocumentNotes(documentId: number | string): Promise<UserNoteOut[]> {
+  const { data } = await http.get<UserNoteOut[]>(`/documents/${documentId}/notes`)
+  return data
+}
+
+export async function createDocumentNote(
+  documentId: number | string,
+  payload: UserNoteCreatePayload,
+): Promise<UserNoteOut> {
+  const { data } = await http.post<UserNoteOut>(`/documents/${documentId}/notes`, payload)
+  return data
+}
+
+export async function updateNote(
+  noteId: number,
+  payload: { note?: string; color?: NoteColor; category?: NoteCategory },
+): Promise<UserNoteOut> {
+  const { data } = await http.patch<UserNoteOut>(`/notes/${noteId}`, payload)
+  return data
+}
+
+export async function deleteNote(noteId: number): Promise<void> {
+  await http.delete(`/notes/${noteId}`)
 }
 
 export async function fetchHighlights(params: {
