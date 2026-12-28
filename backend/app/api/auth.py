@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 import secrets
 from datetime import datetime, time, timedelta, timezone
 
@@ -19,14 +20,17 @@ from app.core.security import (
 from app.db.models import EmailVerification, User, utcnow
 from app.schemas.auth import (
     ChangePasswordRequest,
+    GoalSuggestionsOut,
     LoginRequest,
     RegisterRequest,
     ResetPasswordRequest,
     SendEmailCodeRequest,
     SetEmailRequest,
+    SetGoalRequest,
     TokenResponse,
     UserOut,
 )
+from app.services.llm import LLMError, complete_chat
 from app.services.mail import send_verify_code_email
 
 logger = logging.getLogger(__name__)
@@ -285,6 +289,77 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     user.password_hash = hash_password(payload.new_password)
     db.commit()
     return {"ok": True}
+
+
+@router.post("/goal", response_model=UserOut)
+def set_goal(
+    payload: SetGoalRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    """设置学习目标 / 鼓励语（展示在学习排行榜）。"""
+    user.goal = payload.goal.strip()
+    db.commit()
+    db.refresh(user)
+    return UserOut.model_validate(user)
+
+
+FALLBACK_GOAL_SUGGESTIONS = [
+    "每天进步一点点，稳扎稳打过高项",
+    "把考点变成底气，把坚持变成习惯",
+    "今天多学一页，考场多一分从容",
+    "日拱一卒，功不唐捐，高项必过",
+]
+
+
+def _parse_goal_suggestions(text: str) -> list[str]:
+    results: list[str] = []
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        line = re.sub(r"^(?:[-*•·]|\d+[.、)])\s*", "", line)
+        line = line.strip("\"'“”‘’「」『』 ")
+        line = line[:60].strip()
+        if len(line) < 4 or line in results:
+            continue
+        results.append(line)
+        if len(results) >= 4:
+            break
+    return results
+
+
+@router.post("/goal/suggestions", response_model=GoalSuggestionsOut)
+async def goal_suggestions(
+    user: User = Depends(get_current_user),
+) -> GoalSuggestionsOut:
+    """AI 生成几句适合备考场景的学习目标 / 鼓励语，未配置大模型时使用内置文案。"""
+    items: list[str] = []
+    if settings.llm_ready:
+        messages = [
+            {
+                "role": "system",
+                "content": "你是一位温柔而务实的软考高级信息系统项目管理师备考教练。只输出结果，不要解释。",
+            },
+            {
+                "role": "user",
+                "content": (
+                    "请生成 4 句适合展示在学习排行榜上的中文学习目标或鼓励语，"
+                    "面向正在备考软考高项的用户。每句 10-24 个字，积极真诚、口语化、不浮夸，"
+                    "不要使用表情符号；每行一句，不要编号，不要加引号。"
+                ),
+            },
+        ]
+        try:
+            content = await complete_chat(messages, temperature=0.85, max_tokens=220)
+            items = _parse_goal_suggestions(content)
+        except LLMError as exc:
+            logger.warning("AI 鼓励语生成失败，使用内置文案：%s", exc)
+            items = []
+    source = "ai" if items else "fallback"
+    if not items:
+        items = list(FALLBACK_GOAL_SUGGESTIONS)
+    return GoalSuggestionsOut(items=items, source=source)
 
 
 @router.post("/change-password")

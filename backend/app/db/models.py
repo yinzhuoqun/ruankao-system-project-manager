@@ -29,6 +29,8 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     register_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    # 学习目标 / 自我鼓励语，展示在学习排行榜
+    goal: Mapped[str] = mapped_column(String(60), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 

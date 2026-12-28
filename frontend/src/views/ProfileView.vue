@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import { bindEmail, changePassword } from '@/api'
+import { bindEmail, changePassword, fetchGoalSuggestions, saveStudyGoal } from '@/api'
 import { apiErrorMessage } from '@/api/http'
 import { EMAIL_RE, useEmailCode } from '@/composables/useEmailCode'
 import { useAuthStore } from '@/stores/auth'
@@ -13,6 +13,64 @@ const passwordForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 const submitting = ref(false)
 const emailForm = reactive({ email: '', code: '' })
 const bindingEmail = ref(false)
+const goalText = ref(auth.user?.goal || '')
+const savingGoal = ref(false)
+const goalSuggestions = ref<string[]>([])
+const suggestingGoal = ref(false)
+let goalDirty = false
+
+watch(
+  () => auth.user?.goal,
+  (goal) => {
+    if (!goalDirty) goalText.value = goal || ''
+  },
+)
+
+function markGoalDirty() {
+  goalDirty = true
+}
+
+function applyGoalSuggestion(text: string) {
+  goalText.value = text
+  goalDirty = true
+}
+
+async function loadGoalSuggestions() {
+  if (suggestingGoal.value) return
+  suggestingGoal.value = true
+  try {
+    const res = await fetchGoalSuggestions()
+    goalSuggestions.value = res.items
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '生成鼓励语失败'))
+  } finally {
+    suggestingGoal.value = false
+  }
+}
+
+onMounted(() => {
+  void loadGoalSuggestions()
+})
+
+async function submitGoal() {
+  const goal = goalText.value.trim()
+  if (goal.length > 60) {
+    ElMessage.warning('学习目标最多 60 字')
+    return
+  }
+  savingGoal.value = true
+  try {
+    const user = await saveStudyGoal(goal)
+    auth.setUser(user)
+    goalDirty = false
+    goalText.value = user.goal || ''
+    ElMessage.success(goal ? '学习目标已保存' : '学习目标已清空')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, '学习目标保存失败'))
+  } finally {
+    savingGoal.value = false
+  }
+}
 
 const {
   sending: bindSending,
@@ -143,6 +201,55 @@ async function submitPassword() {
             </el-button>
           </div>
         </form>
+      </div>
+    </section>
+
+    <section class="profile-card">
+      <h2 class="profile-section-title">我的学习目标</h2>
+      <p class="profile-section-tip">
+        写一句给自己的鼓励或目标，会展示在学习排行榜上（最多 60 字）。
+      </p>
+      <form class="profile-form" @submit.prevent="submitGoal">
+        <label class="field-label" for="profile-goal">目标 / 鼓励语</label>
+        <textarea
+          id="profile-goal"
+          v-model="goalText"
+          class="profile-goal-input"
+          rows="2"
+          maxlength="60"
+          placeholder="例如：每天进步一点点，一次通过高项！"
+          @input="markGoalDirty"
+        ></textarea>
+        <div class="profile-goal-foot">
+          <span class="profile-goal-count">{{ goalText.length }} / 60</span>
+          <el-button type="primary" :loading="savingGoal" native-type="submit">保存目标</el-button>
+        </div>
+      </form>
+      <div v-if="suggestingGoal || goalSuggestions.length" class="goal-suggestions">
+        <div class="goal-suggestions-head">
+          <span>AI 推荐鼓励语（点击填入）</span>
+          <button
+            class="goal-suggestions-refresh"
+            type="button"
+            :disabled="suggestingGoal"
+            @click="loadGoalSuggestions"
+          >
+            {{ suggestingGoal ? '生成中...' : '换一批' }}
+          </button>
+        </div>
+        <div v-if="goalSuggestions.length" class="goal-suggestions-list">
+          <button
+            v-for="(item, index) in goalSuggestions"
+            :key="index"
+            class="goal-suggestion"
+            :class="{ active: goalText === item }"
+            type="button"
+            @click="applyGoalSuggestion(item)"
+          >
+            {{ item }}
+          </button>
+        </div>
+        <div v-else class="goal-suggestions-tip">AI 正在想几句合适的鼓励语...</div>
       </div>
     </section>
 

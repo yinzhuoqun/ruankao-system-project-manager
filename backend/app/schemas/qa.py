@@ -1,6 +1,13 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+
+class QaSuggestionsOut(BaseModel):
+    hour: str
+    items: list[str]
+    source: Literal["ai", "fallback"] = "fallback"
 
 
 class QaRequest(BaseModel):

@@ -42,10 +42,20 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=6, max_length=64)
 
 
+class SetGoalRequest(BaseModel):
+    goal: str = Field(default="", max_length=60)
+
+
+class GoalSuggestionsOut(BaseModel):
+    items: list[str]
+    source: Literal["ai", "fallback"] = "fallback"
+
+
 class UserOut(BaseModel):
     id: int
     username: str
     email: str | None = None
+    goal: str = ""
     created_at: datetime
 
     model_config = {"from_attributes": True}

@@ -2,7 +2,19 @@ export interface UserOut {
   id: number
   username: string
   email: string | null
+  goal: string
   created_at: string
+}
+
+export interface GoalSuggestionsOut {
+  items: string[]
+  source: 'ai' | 'fallback'
+}
+
+export interface QaSuggestionsOut {
+  hour: string
+  items: string[]
+  source: 'ai' | 'fallback'
 }
 
 export interface TokenResponse {
@@ -141,6 +153,7 @@ export interface StudyLeaderboardItem {
   rank: number
   user_id: number
   username: string
+  goal: string
   seconds: number
   study_days: number
   document_count: number
@@ -158,6 +171,7 @@ export interface StudyLeaderboardOut {
   my_document_count: number
   my_streak_days: number
   my_note_count: number
+  my_goal: string
 }
 
 export interface MetaResponse {

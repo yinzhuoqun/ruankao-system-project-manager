@@ -50,3 +50,26 @@ async def stream_chat(messages: list[dict]) -> AsyncIterator[str]:
                 yield content
     except Exception as exc:  # noqa: BLE001
         raise LLMError(f"读取大模型流式响应失败：{exc}") from exc
+
+
+async def complete_chat(
+    messages: list[dict],
+    *,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
+) -> str:
+    """非流式对话，返回完整文本。"""
+    client = get_async_client()
+    try:
+        response = await client.chat.completions.create(
+            model=settings.llm_model,
+            messages=messages,
+            temperature=settings.llm_temperature if temperature is None else temperature,
+            max_tokens=settings.llm_max_tokens if max_tokens is None else max_tokens,
+            stream=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise LLMError(f"调用大模型失败：{exc}") from exc
+    if not response.choices:
+        return ""
+    return (response.choices[0].message.content or "").strip()

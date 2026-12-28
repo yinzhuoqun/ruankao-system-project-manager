@@ -9,6 +9,7 @@ import {
   fetchConversation,
   fetchConversations,
   fetchMeta,
+  fetchQaSuggestions,
 } from '@/api'
 import { apiErrorMessage } from '@/api/http'
 import MarkdownView from '@/components/MarkdownView.vue'
@@ -39,12 +40,26 @@ const meta = ref<MetaResponse | null>(null)
 const messageListRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLTextAreaElement | null>(null)
 
-const suggestions = [
+const DEFAULT_QA_SUGGESTIONS = [
   '项目章程包含哪些主要内容？',
   '挣值分析中 CV、SV、CPI、SPI 怎么计算？',
   '配置库分为哪三个层次？',
   '风险应对策略有哪些？',
 ]
+const suggestions = ref<string[]>([])
+const suggestionsLoading = ref(true)
+
+async function loadSuggestions() {
+  suggestionsLoading.value = true
+  try {
+    const res = await fetchQaSuggestions()
+    suggestions.value = res.items.length ? res.items : DEFAULT_QA_SUGGESTIONS
+  } catch {
+    suggestions.value = DEFAULT_QA_SUGGESTIONS
+  } finally {
+    suggestionsLoading.value = false
+  }
+}
 
 const chapterOptions = computed(() => [
   { label: '全库范围', value: '' },
@@ -235,6 +250,7 @@ async function send() {
 }
 
 onMounted(async () => {
+  void loadSuggestions()
   try {
     const [chapterRes, metaRes] = await Promise.all([fetchChapters(), fetchMeta()])
     chapters.value = chapterRes.parts.flatMap((part) =>
@@ -308,7 +324,7 @@ onMounted(async () => {
           <div class="empty-mark">AI</div>
           <h3>向知识库提问</h3>
           <p>回答只依据知识库资料，并标注引用编号，可点击来源跳回原文</p>
-          <div class="suggestion-list">
+          <div v-if="suggestions.length" class="suggestion-list">
             <button
               v-for="item in suggestions"
               :key="item"
@@ -318,6 +334,9 @@ onMounted(async () => {
               {{ item }}
             </button>
           </div>
+          <p v-else-if="suggestionsLoading" class="qa-suggestions-loading">
+            正在准备推荐问题...
+          </p>
         </div>
 
         <div v-for="msg in messages" :key="msg.id" class="msg-row" :class="msg.role">

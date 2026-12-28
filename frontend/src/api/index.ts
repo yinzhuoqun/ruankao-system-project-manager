@@ -6,9 +6,11 @@ import type {
   ConversationOut,
   DocumentDetail,
   DocumentSummary,
+  GoalSuggestionsOut,
   HighlightsResponse,
   MetaResponse,
   NoteCategory,
+  QaSuggestionsOut,
   SearchResponse,
   StudyLeaderboardOut,
   StudySummaryOut,
@@ -71,6 +73,16 @@ export async function changePassword(oldPassword: string, newPassword: string): 
 
 export async function bindEmail(email: string, code: string): Promise<UserOut> {
   const { data } = await http.post<UserOut>('/auth/email', { email, code })
+  return data
+}
+
+export async function saveStudyGoal(goal: string): Promise<UserOut> {
+  const { data } = await http.post<UserOut>('/auth/goal', { goal })
+  return data
+}
+
+export async function fetchGoalSuggestions(): Promise<GoalSuggestionsOut> {
+  const { data } = await http.post<GoalSuggestionsOut>('/auth/goal/suggestions')
   return data
 }
 
@@ -154,6 +166,11 @@ export async function fetchStudyLeaderboard(params?: {
   limit?: number
 }): Promise<StudyLeaderboardOut> {
   const { data } = await http.get<StudyLeaderboardOut>('/study/leaderboard', { params })
+  return data
+}
+
+export async function fetchQaSuggestions(): Promise<QaSuggestionsOut> {
+  const { data } = await http.get<QaSuggestionsOut>('/qa/suggestions')
   return data
 }
 

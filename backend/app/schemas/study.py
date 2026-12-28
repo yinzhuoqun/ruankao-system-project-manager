@@ -22,6 +22,7 @@ class StudyLeaderboardItem(BaseModel):
     rank: int
     user_id: int
     username: str
+    goal: str = ""
     seconds: int
     study_days: int = 0
     document_count: int = 0
@@ -39,3 +40,4 @@ class StudyLeaderboardOut(BaseModel):
     my_document_count: int = 0
     my_streak_days: int = 0
     my_note_count: int = 0
+    my_goal: str = ""

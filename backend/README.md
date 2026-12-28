@@ -154,7 +154,7 @@ Copy-Item .env.example .env
 
 | 表 | 说明 |
 | :--- | :--- |
-| `users` | 用户账号（用户名、邮箱、PBKDF2 密码哈希） |
+| `users` | 用户账号（用户名、邮箱、PBKDF2 密码哈希、学习目标 / 鼓励语 `goal`） |
 | `email_verifications` | 邮箱验证码（注册 / 补填邮箱 / 重置密码）：只存哈希、有效期、尝试次数 |
 | `chapters` | 24 章目录：所属部分、重要度星级、Day 范围、高频考点速记 `summary_md` |
 | `documents` | 文档：来源路径、分类（`learning / special / reference / comparison / plan`）、Day、章节、内容哈希 |
@@ -178,6 +178,8 @@ Copy-Item .env.example .env
 | POST | `/api/auth/login` | 登录，返回 token |
 | GET | `/api/auth/me` | 当前用户信息 |
 | POST | `/api/auth/change-password` | 修改密码：`{old_password, new_password}`（新密码 ≥ 6 位且不能与旧密码相同） |
+| POST | `/api/auth/goal` | 设置学习目标 / 鼓励语：`{goal}`（最多 60 字，可传空字符串清空），返回最新用户信息 |
+| POST | `/api/auth/goal/suggestions` | AI 生成 4 句学习目标 / 鼓励语候选（未配置大模型或调用失败时返回内置文案 `source=fallback`） |
 | POST | `/api/auth/email` | 老用户补填邮箱：`{email, code}`，仅当前账号无邮箱时可用，`code` 为 `bind_email` 验证码 |
 | POST | `/api/auth/reset-password` | 忘记密码：`{email, code, new_password}`，用 `reset_password` 验证码重置密码 |
 | GET | `/api/chapters` | 按部分分组的章节卡片（含小节数、Day 范围） |
@@ -190,12 +192,13 @@ Copy-Item .env.example .env
 | DELETE | `/api/notes/{note_id}` | 删除自己的笔记 |
 | POST | `/api/study/heartbeat` | 上报学习时长增量：`{document_id, seconds}`（1–600 秒），按东八区日期累计并返回统计 |
 | GET | `/api/study/summary?document_id=` | 当前用户学习统计：今日、当前文档今日/累计、历史累计秒数 |
-| GET | `/api/study/leaderboard?period=today\|week\|month\|all&limit=` | 学习排行榜：按周期返回用户名、时长、学习天数、已学文档数、笔记数及个人名次/连续学习天数 |
+| GET | `/api/study/leaderboard?period=today\|week\|month\|all&limit=` | 学习排行榜：按周期返回用户名、学习目标、时长、学习天数、已学文档数、笔记数及个人名次/连续学习天数 |
 | GET | `/api/search` | 检索：`q` 必填；`mode=hybrid\|keyword\|semantic`；`chapter` 章节过滤；`limit` 默认 10 |
 | GET | `/api/highlights` | 速记点：`type`、`chapter`、`limit`、`offset` |
 | GET | `/api/conversations` | 当前用户的会话列表 |
 | GET | `/api/conversations/{id}` | 会话详情与消息记录 |
 | DELETE | `/api/conversations/{id}` | 删除会话 |
+| GET | `/api/qa/suggestions` | 问答页默认推荐问题：每小时 AI 生成 4 条并按小时缓存，仅在有用户请求时生成（大模型不可用时内置问题按小时轮换） |
 | POST | `/api/qa/stream` | RAG 流式问答（SSE）：`{question, conversation_id?, chapter_code?}` |
 | GET | `/api/meta` | 统计信息（文档/小节/分段/速记点数量、向量覆盖、模型配置） |
 

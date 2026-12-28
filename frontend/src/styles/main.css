@@ -2035,6 +2035,12 @@ mark.user-note-mark:hover {
   background: var(--primary-soft);
 }
 
+.qa-suggestions-loading {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
 /* ---------- AI 问答 ---------- */
 .qa-page {
   display: grid;
@@ -2896,6 +2902,14 @@ mark.user-note-mark:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.my-study-goal {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+  word-break: break-word;
+}
+
 .my-study-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(64px, auto));
@@ -3020,6 +3034,27 @@ mark.user-note-mark:hover {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.lb-user-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lb-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lb-goal {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-3);
+  word-break: break-word;
 }
 
 .lb-avatar {
@@ -3197,6 +3232,111 @@ mark.user-note-mark:hover {
 .profile-submit {
   margin-top: 18px;
   width: 100%;
+}
+
+.profile-goal-input {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--surface-soft);
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.profile-goal-input:focus {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.profile-goal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.profile-goal-count {
+  font-size: 12.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-suggestions {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.goal-suggestions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.goal-suggestions-refresh {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 12.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.goal-suggestions-refresh:hover {
+  background: var(--primary-soft);
+}
+
+.goal-suggestions-refresh:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.goal-suggestions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.goal-suggestion {
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.goal-suggestion:hover,
+.goal-suggestion.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.goal-suggestion.active {
+  font-weight: 600;
+}
+
+.goal-suggestions-tip {
+  font-size: 12.5px;
+  color: var(--text-3);
 }
 
 .profile-email-box {

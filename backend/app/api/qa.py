@@ -1,3 +1,8 @@
+import asyncio
+import logging
+import re
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
@@ -12,12 +17,117 @@ from app.schemas.qa import (
     ConversationOut,
     MessageOut,
     QaRequest,
+    QaSuggestionsOut,
 )
-from app.services.llm import LLMError, stream_chat
+from app.services.llm import LLMError, complete_chat, stream_chat
 from app.services.rag import build_citations, build_messages, sse_event
 from app.services.retrieval import retrieve_for_rag
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["qa"])
+
+# 每小时推荐问题缓存：仅在用户请求时生成，同一小时内的后续请求直接复用
+_suggestion_lock = asyncio.Lock()
+_suggestion_cache_hour = ""
+_suggestion_cache_items: list[str] = []
+_suggestion_cache_source = "fallback"
+
+FALLBACK_QA_SUGGESTIONS = [
+    "项目章程包含哪些主要内容？",
+    "挣值分析中 CV、SV、CPI、SPI 怎么计算？",
+    "配置库分为哪三个层次？",
+    "风险应对策略有哪些？",
+    "WBS 分解的原则和步骤是什么？",
+    "关键路径法和总浮动时间怎么算？",
+    "质量管理中 QA 和 QC 有什么区别？",
+    "合同类型按风险分担如何选择？",
+    "变更管理的基本流程是什么？",
+    "干系人权力/利益方格怎么用？",
+    "项目整合管理包含哪些过程？",
+    "论文摘要和正文结构怎么安排？",
+]
+
+
+def _hour_bucket() -> tuple[str, int]:
+    tz = timezone(timedelta(hours=settings.register_tz_offset_hours))
+    now = datetime.now(tz)
+    return now.strftime("%Y-%m-%dT%H"), int(now.timestamp() // 3600)
+
+
+def _fallback_qa_suggestions(hour_epoch: int) -> list[str]:
+    pool = FALLBACK_QA_SUGGESTIONS
+    start = (hour_epoch * 4) % len(pool)
+    return [pool[(start + index) % len(pool)] for index in range(4)]
+
+
+def _parse_qa_suggestions(text: str) -> list[str]:
+    items: list[str] = []
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        line = re.sub(r"^(?:[-*•·]|\d+[.、:：)])\s*", "", line)
+        line = line.strip("\"'“”‘’「」『』 ")
+        line = line[:40].strip().rstrip("。；;.")
+        if len(line) < 5:
+            continue
+        if not line.endswith(("？", "?")):
+            line += "？"
+        if line in items:
+            continue
+        items.append(line)
+        if len(items) >= 4:
+            break
+    return items
+
+
+@router.get("/qa/suggestions", response_model=QaSuggestionsOut)
+async def qa_suggestions(
+    user: User = Depends(get_current_user),
+) -> QaSuggestionsOut:
+    """按小时缓存的默认推荐问题：仅在用户触发请求时生成，未触发不会变化。"""
+    global _suggestion_cache_hour, _suggestion_cache_items, _suggestion_cache_source
+    hour_key, hour_epoch = _hour_bucket()
+    async with _suggestion_lock:
+        if _suggestion_cache_hour == hour_key and _suggestion_cache_items:
+            return QaSuggestionsOut(
+                hour=hour_key,
+                items=list(_suggestion_cache_items),
+                source=_suggestion_cache_source,
+            )
+        items: list[str] = []
+        source = "fallback"
+        if settings.llm_ready:
+            messages = [
+                {
+                    "role": "system",
+                    "content": "你是一位软考高级信息系统项目管理师备考助教。只输出问题列表，不要解释。",
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        "请生成 4 个用户学习软考高项时可能向知识库提问的快捷问题，"
+                        "覆盖不同章节或知识领域（如范围、进度、成本、质量、资源、沟通、风险、采购、干系人、绩效域、配置变更、法规等），"
+                        "每次尽量换不同角度。每个问题 10-30 字，口语化自然，以问号结尾；"
+                        "每行一个，不要编号，不要引号，不要任何额外说明。"
+                    ),
+                },
+            ]
+            try:
+                content = await complete_chat(messages, temperature=0.95, max_tokens=220)
+                items = _parse_qa_suggestions(content)
+            except LLMError as exc:
+                logger.warning("AI 推荐问题生成失败，使用内置问题：%s", exc)
+                items = []
+            if items:
+                source = "ai"
+        if not items:
+            items = _fallback_qa_suggestions(hour_epoch)
+            source = "fallback"
+        _suggestion_cache_hour = hour_key
+        _suggestion_cache_items = items
+        _suggestion_cache_source = source
+        return QaSuggestionsOut(hour=hour_key, items=list(items), source=source)
 
 
 @router.get("/conversations", response_model=list[ConversationOut])

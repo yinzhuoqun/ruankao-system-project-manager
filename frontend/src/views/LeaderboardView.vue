@@ -97,6 +97,7 @@ onMounted(() => {
           <div>
             <div class="my-study-title">我的学习时长</div>
             <div class="my-study-duration">{{ formatDuration(data.my_seconds) }}</div>
+            <div v-if="data.my_goal" class="my-study-goal">我的目标：{{ data.my_goal }}</div>
           </div>
         </div>
         <div class="my-study-stats">
@@ -143,8 +144,13 @@ onMounted(() => {
             <span class="lb-rank" :class="`lb-rank-${item.rank}`">{{ item.rank }}</span>
             <span class="lb-user">
               <span class="lb-avatar">{{ avatarText(item.username) }}</span>
-              <span class="lb-username">{{ item.username }}</span>
-              <span v-if="item.is_me" class="lb-me-tag">我</span>
+              <span class="lb-user-text">
+                <span class="lb-name-line">
+                  <span class="lb-username">{{ item.username }}</span>
+                  <span v-if="item.is_me" class="lb-me-tag">我</span>
+                </span>
+                <span v-if="item.goal" class="lb-goal">「{{ item.goal }}」</span>
+              </span>
             </span>
             <span class="lb-col-extra num">{{ item.study_days }} 天</span>
             <span class="lb-col-extra num">{{ item.document_count }} 篇</span>
