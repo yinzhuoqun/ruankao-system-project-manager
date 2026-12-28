@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.core.config import settings
-from app.db.models import Document, StudyLog, User
+from app.db.models import Document, StudyLog, User, UserNote
 from app.schemas.study import (
     StudyHeartbeatIn,
     StudyLeaderboardItem,
@@ -104,6 +104,29 @@ def study_summary(
     return _summary(db, user.id, document_id)
 
 
+def _streak_days(db: Session, user_id: int, today: date) -> int:
+    """当前用户截至今天（或昨天）的连续学习天数。"""
+    dates = set(
+        db.scalars(
+            select(StudyLog.study_date).where(
+                StudyLog.user_id == user_id,
+                StudyLog.duration_seconds > 0,
+            )
+        ).all()
+    )
+    if today in dates:
+        cursor = today
+    elif today - timedelta(days=1) in dates:
+        cursor = today - timedelta(days=1)
+    else:
+        return 0
+    streak = 0
+    while cursor in dates:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return streak
+
+
 @router.get("/leaderboard", response_model=StudyLeaderboardOut)
 def study_leaderboard(
     period: Literal["today", "week", "month", "all"] = Query(default="today"),
@@ -127,6 +150,8 @@ def study_leaderboard(
             User.id,
             User.username,
             func.sum(StudyLog.duration_seconds).label("seconds"),
+            func.count(func.distinct(StudyLog.study_date)).label("study_days"),
+            func.count(func.distinct(StudyLog.document_id)).label("document_count"),
         )
         .join(StudyLog, StudyLog.user_id == User.id)
         .where(*filters)
@@ -134,17 +159,55 @@ def study_leaderboard(
         .order_by(func.sum(StudyLog.duration_seconds).desc(), User.id)
         .limit(limit)
     ).all()
+    user_ids = [row[0] for row in rows]
+    note_counts: dict[int, int] = {}
+    if user_ids:
+        note_counts = dict(
+            db.execute(
+                select(UserNote.user_id, func.count(UserNote.id))
+                .where(UserNote.user_id.in_(user_ids))
+                .group_by(UserNote.user_id)
+            ).all()
+        )
     items = [
         StudyLeaderboardItem(
             rank=index + 1,
             user_id=uid,
             username=username,
             seconds=int(seconds or 0),
+            study_days=int(study_days or 0),
+            document_count=int(document_count or 0),
+            note_count=int(note_counts.get(uid, 0) or 0),
             is_me=uid == user.id,
         )
-        for index, (uid, username, seconds) in enumerate(rows)
+        for index, (uid, username, seconds, study_days, document_count) in enumerate(rows)
     ]
     my_seconds = _sum_seconds(db, StudyLog.user_id == user.id, *filters)
+    my_study_days = int(
+        db.scalar(
+            select(func.count(func.distinct(StudyLog.study_date))).where(
+                StudyLog.user_id == user.id, *filters
+            )
+        )
+        or 0
+    )
+    my_document_count = int(
+        db.scalar(
+            select(func.count(func.distinct(StudyLog.document_id))).where(
+                StudyLog.user_id == user.id, *filters
+            )
+        )
+        or 0
+    )
+    my_note_count = int(
+        db.scalar(select(func.count(UserNote.id)).where(UserNote.user_id == user.id)) or 0
+    )
+    participant_count = int(
+        db.scalar(
+            select(func.count(func.distinct(StudyLog.user_id))).where(*filters)
+        )
+        or 0
+    )
     my_rank: int | None = None
     if my_seconds > 0:
         ranked = (
@@ -162,7 +225,12 @@ def study_leaderboard(
         my_rank = int(greater or 0) + 1
     return StudyLeaderboardOut(
         period=period,
+        participant_count=participant_count,
         items=items,
         my_seconds=my_seconds,
         my_rank=my_rank,
+        my_study_days=my_study_days,
+        my_document_count=my_document_count,
+        my_streak_days=_streak_days(db, user.id, today),
+        my_note_count=my_note_count,
     )

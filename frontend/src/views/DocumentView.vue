@@ -35,6 +35,8 @@ const noteListRef = ref<HTMLElement | null>(null)
 const noteMenuRef = ref<HTMLElement | null>(null)
 const noteMenuInputRef = ref<HTMLTextAreaElement | null>(null)
 const mobilePanel = ref<'outline' | 'side' | null>(null)
+const touchMode = ref(false)
+const selectionNoteBtn = ref({ visible: false, x: 0, y: 0 })
 
 const HIGHLIGHT_TYPES = ['口诀', '考点', '易错', '辨析', '公式']
 
@@ -110,6 +112,8 @@ const menuText = ref('')
 const menuQuote = ref('')
 const menuSaving = ref(false)
 let pendingSelection: PendingSelection | null = null
+let touchSelection: PendingSelection | null = null
+let selectionButtonTimer: number | undefined
 
 const menuCategoryColor = computed(() => categoryColor(menuCategory.value))
 const menuCategoryColorLabel = computed(() => COLOR_LABELS[menuCategoryColor.value])
@@ -458,6 +462,7 @@ function closeNoteMenu() {
   menuSaving.value = false
   pendingSelection = null
   window.getSelection()?.removeAllRanges()
+  hideSelectionNoteButton()
 }
 
 type SelectionPayload =
@@ -496,7 +501,51 @@ function extractSelectionPayload(): SelectionPayload {
   }
 }
 
+function scheduleSelectionNoteButton() {
+  window.clearTimeout(selectionButtonTimer)
+  selectionButtonTimer = window.setTimeout(updateSelectionNoteButton, 80)
+}
+
+function updateSelectionNoteButton() {
+  if (!touchMode.value || menuOpen.value) {
+    hideSelectionNoteButton()
+    return
+  }
+  const result = extractSelectionPayload()
+  if (result.status !== 'ok') {
+    hideSelectionNoteButton()
+    return
+  }
+  touchSelection = result.pending
+  const rect = result.rect
+  const buttonWidth = 84
+  const buttonHeight = 34
+  let x = rect.left + rect.width / 2 - buttonWidth / 2
+  x = Math.max(12, Math.min(x, window.innerWidth - buttonWidth - 12))
+  let y = rect.top - buttonHeight - 10
+  if (y < 12) y = rect.bottom + 10
+  y = Math.max(12, Math.min(y, window.innerHeight - buttonHeight - 12))
+  selectionNoteBtn.value = { visible: true, x, y }
+}
+
+function hideSelectionNoteButton() {
+  window.clearTimeout(selectionButtonTimer)
+  if (selectionNoteBtn.value.visible) {
+    selectionNoteBtn.value = { ...selectionNoteBtn.value, visible: false }
+  }
+  touchSelection = null
+}
+
+function openNoteMenuFromTouchSelection() {
+  const pending = touchSelection
+  if (!pending) return
+  const { x, y } = selectionNoteBtn.value
+  hideSelectionNoteButton()
+  void openNoteMenu(pending, x, Math.min(y + 44, window.innerHeight - 120))
+}
+
 async function openNoteMenu(pending: PendingSelection, x: number, y: number) {
+  hideSelectionNoteButton()
   pendingSelection = pending
   menuQuote.value = pending.quote
   menuText.value = ''
@@ -519,33 +568,14 @@ async function openNoteMenu(pending: PendingSelection, x: number, y: number) {
   noteMenuInputRef.value?.focus()
 }
 
-function openNoteMenuForRect(pending: PendingSelection, rect: DOMRect) {
-  // 优先显示在选区下方，底部空间不足时显示在上方
-  const estimatedHeight = 320
-  const below = rect.bottom + 10
-  const y =
-    below + estimatedHeight > window.innerHeight
-      ? Math.max(12, rect.top - estimatedHeight - 10)
-      : below
-  void openNoteMenu(pending, rect.left, y)
-}
-
-function onArticleMouseUp(event: MouseEvent) {
-  if (event.button !== 0 || menuOpen.value) return
-  const result = extractSelectionPayload()
-  if (result.status === 'ok') {
-    openNoteMenuForRect(result.pending, result.rect)
-  } else if (result.status === 'too-long') {
-    ElMessage.warning(`单条笔记最多选择 ${MAX_QUOTE_LEN} 字`)
-  }
-}
-
 function onArticleContextMenu(event: MouseEvent) {
   if (menuOpen.value) {
     // 笔记编辑框已打开时，拦截浏览器原生右键菜单，避免打断输入
     event.preventDefault()
     return
   }
+  // 触屏 / 移动端保留系统原生的选词、复制粘贴菜单，改用选区旁的「记笔记」按钮
+  if (touchMode.value) return
   const result = extractSelectionPayload()
   if (result.status === 'ok') {
     event.preventDefault()
@@ -610,8 +640,21 @@ function closeMobilePanel() {
   mobilePanel.value = null
 }
 
+function isTouchOrNarrow() {
+  return (
+    window.matchMedia('(max-width: 920px)').matches ||
+    window.matchMedia('(pointer: coarse)').matches
+  )
+}
+
 function onWindowResize() {
+  touchMode.value = isTouchOrNarrow()
   if (!isNarrowScreen() && mobilePanel.value) closeMobilePanel()
+  if (!touchMode.value) {
+    hideSelectionNoteButton()
+  } else {
+    scheduleSelectionNoteButton()
+  }
 }
 
 async function saveNoteFromMenu() {
@@ -811,6 +854,7 @@ async function load() {
   notes.value = []
   closeNoteMenu()
   closeMobilePanel()
+  hideSelectionNoteButton()
   activeNoteId.value = null
   cancelEditNote()
   activeType.value = '全部'
@@ -885,10 +929,14 @@ watch(activeSectionId, async (id) => {
   }
 })
 onMounted(() => {
+  touchMode.value = isTouchOrNarrow()
   document.addEventListener('pointerdown', onGlobalPointerDown)
   document.addEventListener('keydown', onGlobalKeydown)
   window.addEventListener('resize', onWindowResize)
   document.addEventListener('visibilitychange', onStudyVisibilityChange)
+  document.addEventListener('selectionchange', scheduleSelectionNoteButton)
+  window.addEventListener('touchend', scheduleSelectionNoteButton, { passive: true })
+  window.addEventListener('scroll', scheduleSelectionNoteButton, true)
   window.addEventListener('pagehide', flushStudyTimeOnUnload)
   for (const eventName of STUDY_ACTIVITY_EVENTS) {
     window.addEventListener(eventName, markStudyActivity, { passive: true })
@@ -902,11 +950,15 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onGlobalKeydown)
   window.removeEventListener('resize', onWindowResize)
   document.removeEventListener('visibilitychange', onStudyVisibilityChange)
+  document.removeEventListener('selectionchange', scheduleSelectionNoteButton)
+  window.removeEventListener('touchend', scheduleSelectionNoteButton)
+  window.removeEventListener('scroll', scheduleSelectionNoteButton, true)
   window.removeEventListener('pagehide', flushStudyTimeOnUnload)
   for (const eventName of STUDY_ACTIVITY_EVENTS) {
     window.removeEventListener(eventName, markStudyActivity)
   }
   if (studyTimer) window.clearInterval(studyTimer)
+  window.clearTimeout(selectionButtonTimer)
   void flushStudyTime()
   document.body.classList.remove('drawer-open')
 })
@@ -974,7 +1026,6 @@ onBeforeUnmount(() => {
       <article
         ref="articleRef"
         class="doc-article"
-        @mouseup="onArticleMouseUp"
         @contextmenu="onArticleContextMenu"
         @click="onArticleClick"
       >
@@ -1120,7 +1171,10 @@ onBeforeUnmount(() => {
 
           <template v-else>
             <div v-if="!notes.length" class="note-hint">
-              选中正文文字，即可标记颜色并添加笔记
+              <template v-if="touchMode">
+                选中正文文字后点击「记笔记」，即可标记颜色并添加笔记
+              </template>
+              <template v-else>选中正文文字后右击，可标记颜色并添加笔记</template>
             </div>
             <div v-if="notes.length" class="note-cats">
               <button
@@ -1225,6 +1279,18 @@ onBeforeUnmount(() => {
         @click="closeMobilePanel"
       ></div>
     </template>
+
+    <Teleport to="body">
+      <button
+        v-if="selectionNoteBtn.visible"
+        class="note-selection-btn"
+        type="button"
+        :style="{ left: `${selectionNoteBtn.x}px`, top: `${selectionNoteBtn.y}px` }"
+        @click="openNoteMenuFromTouchSelection"
+      >
+        记笔记
+      </button>
+    </Teleport>
 
     <Teleport to="body">
       <div

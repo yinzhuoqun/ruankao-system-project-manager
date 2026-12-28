@@ -137,6 +137,29 @@ export interface StudySummaryOut {
   total_seconds: number
 }
 
+export interface StudyLeaderboardItem {
+  rank: number
+  user_id: number
+  username: string
+  seconds: number
+  study_days: number
+  document_count: number
+  note_count: number
+  is_me: boolean
+}
+
+export interface StudyLeaderboardOut {
+  period: 'today' | 'week' | 'month' | 'all'
+  participant_count: number
+  items: StudyLeaderboardItem[]
+  my_seconds: number
+  my_rank: number | null
+  my_study_days: number
+  my_document_count: number
+  my_streak_days: number
+  my_note_count: number
+}
+
 export interface MetaResponse {
   chapter_count: number
   document_count: number

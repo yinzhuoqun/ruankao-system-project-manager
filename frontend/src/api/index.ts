@@ -10,6 +10,7 @@ import type {
   MetaResponse,
   NoteCategory,
   SearchResponse,
+  StudyLeaderboardOut,
   StudySummaryOut,
   TokenResponse,
   UserNoteCreatePayload,
@@ -145,6 +146,14 @@ export async function reportStudyTime(
     document_id: documentId,
     seconds,
   })
+  return data
+}
+
+export async function fetchStudyLeaderboard(params?: {
+  period?: 'today' | 'week' | 'month' | 'all'
+  limit?: number
+}): Promise<StudyLeaderboardOut> {
+  const { data } = await http.get<StudyLeaderboardOut>('/study/leaderboard', { params })
   return data
 }
 

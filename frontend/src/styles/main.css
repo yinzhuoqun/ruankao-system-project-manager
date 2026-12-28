@@ -1579,6 +1579,23 @@ h4.section-heading {
   background: var(--surface-soft);
 }
 
+/* 移动端选中文字后出现的「记笔记」浮动按钮 */
+.note-selection-btn {
+  position: fixed;
+  z-index: 120;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(24, 39, 32, 0.22);
+}
+
 /* 正文中的用户笔记颜色标记（常态统一带彩色描边，刷新前后样式一致） */
 mark.user-note-mark {
   background: var(--note-bg, #ffec99);
@@ -2743,6 +2760,334 @@ mark.user-note-mark:hover {
 
   .chapter-hero-main {
     align-items: flex-start;
+  }
+}
+
+/* ---------- 学习排行榜 ---------- */
+.leaderboard-page {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.leaderboard-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px 28px;
+  box-shadow: var(--shadow-sm);
+}
+
+.leaderboard-head h1 {
+  margin: 0 0 6px;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.leaderboard-head p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-3);
+}
+
+.leaderboard-participants {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.lb-participant-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.leaderboard-tab {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 7px 18px;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.leaderboard-tab:hover {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.leaderboard-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.my-study-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #ffffff 0%, #eef6f2 100%);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.my-study-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.my-study-rank {
+  min-width: 74px;
+  text-align: center;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.my-study-rank-num {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.my-study-rank-label {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.my-study-title {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.my-study-duration {
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.my-study-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(64px, auto));
+  gap: 10px 22px;
+}
+
+.my-study-stat {
+  text-align: center;
+}
+
+.my-study-stat .num {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.my-study-stat .label {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.lb-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 22px 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.lb-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.lb-panel-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.lb-panel-head span {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.lb-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 76px 76px 64px 112px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  font-size: 13.5px;
+}
+
+.lb-row.num,
+.lb-row .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-head-row {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  padding-top: 0;
+  padding-bottom: 6px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.lb-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-rank-1 {
+  background: #fff3bf;
+  border-color: #ffe066;
+  color: #8a5a00;
+}
+
+.lb-rank-2 {
+  background: #e9ecef;
+  border-color: #ced4da;
+  color: #495057;
+}
+
+.lb-rank-3 {
+  background: #ffe8cc;
+  border-color: #ffd8a8;
+  color: #b34700;
+}
+
+.lb-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lb-avatar {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.lb-username {
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-me-tag {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lb-duration {
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.lb-row.is-me {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+@media (max-width: 640px) {
+  .leaderboard-head {
+    padding: 18px 16px;
+  }
+
+  .lb-col-extra {
+    display: none;
+  }
+
+  .lb-row {
+    grid-template-columns: 42px minmax(0, 1fr) 96px;
+  }
+
+  .my-study-card {
+    padding: 14px 16px;
+  }
+
+  .my-study-stats {
+    grid-template-columns: repeat(2, 1fr);
+    width: 100%;
+  }
+
+  .lb-panel {
+    padding: 14px 12px 16px;
   }
 }
 

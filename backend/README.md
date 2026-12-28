@@ -190,7 +190,7 @@ Copy-Item .env.example .env
 | DELETE | `/api/notes/{note_id}` | 删除自己的笔记 |
 | POST | `/api/study/heartbeat` | 上报学习时长增量：`{document_id, seconds}`（1–600 秒），按东八区日期累计并返回统计 |
 | GET | `/api/study/summary?document_id=` | 当前用户学习统计：今日、当前文档今日/累计、历史累计秒数 |
-| GET | `/api/study/leaderboard?period=today\|week\|month\|all&limit=` | 学习排行榜：按周期排行、本人时长与名次 |
+| GET | `/api/study/leaderboard?period=today\|week\|month\|all&limit=` | 学习排行榜：按周期返回用户名、时长、学习天数、已学文档数、笔记数及个人名次/连续学习天数 |
 | GET | `/api/search` | 检索：`q` 必填；`mode=hybrid\|keyword\|semantic`；`chapter` 章节过滤；`limit` 默认 10 |
 | GET | `/api/highlights` | 速记点：`type`、`chapter`、`limit`、`offset` |
 | GET | `/api/conversations` | 当前用户的会话列表 |

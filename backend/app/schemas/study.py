@@ -23,11 +23,19 @@ class StudyLeaderboardItem(BaseModel):
     user_id: int
     username: str
     seconds: int
+    study_days: int = 0
+    document_count: int = 0
+    note_count: int = 0
     is_me: bool = False
 
 
 class StudyLeaderboardOut(BaseModel):
     period: str
+    participant_count: int = 0
     items: list[StudyLeaderboardItem]
     my_seconds: int = 0
     my_rank: int | None = None
+    my_study_days: int = 0
+    my_document_count: int = 0
+    my_streak_days: int = 0
+    my_note_count: int = 0

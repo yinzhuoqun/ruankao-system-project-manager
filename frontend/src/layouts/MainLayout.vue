@@ -13,6 +13,7 @@ const activeNav = computed(() => {
   if (route.path.startsWith('/search')) return 'search'
   if (route.path.startsWith('/qa')) return 'qa'
   if (route.path.startsWith('/highlights')) return 'highlights'
+  if (route.path.startsWith('/leaderboard')) return 'leaderboard'
   return 'home'
 })
 
@@ -54,6 +55,13 @@ onMounted(() => {
             :class="{ active: activeNav === 'highlights' }"
           >
             速记
+          </router-link>
+          <router-link
+            to="/leaderboard"
+            class="nav-link"
+            :class="{ active: activeNav === 'leaderboard' }"
+          >
+            排行榜
           </router-link>
         </nav>
         <el-dropdown trigger="click">
