@@ -11,6 +11,7 @@ import type {
   NoteCategory,
   NoteColor,
   SearchResponse,
+  StudySummaryOut,
   TokenResponse,
   UserNoteCreatePayload,
   UserNoteOut,
@@ -128,6 +129,24 @@ export async function updateNote(
 
 export async function deleteNote(noteId: number): Promise<void> {
   await http.delete(`/notes/${noteId}`)
+}
+
+export async function fetchStudySummary(documentId: number | string): Promise<StudySummaryOut> {
+  const { data } = await http.get<StudySummaryOut>('/study/summary', {
+    params: { document_id: documentId },
+  })
+  return data
+}
+
+export async function reportStudyTime(
+  documentId: number,
+  seconds: number,
+): Promise<StudySummaryOut> {
+  const { data } = await http.post<StudySummaryOut>('/study/heartbeat', {
+    document_id: documentId,
+    seconds,
+  })
+  return data
 }
 
 export async function fetchHighlights(params: {

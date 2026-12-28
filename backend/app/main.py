@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, chapters, documents, highlights, meta, notes, qa, search
+from app.api import auth, chapters, documents, highlights, meta, notes, qa, search, study
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name, version="1.0.0")
@@ -26,5 +26,6 @@ app.include_router(documents.router, prefix="/api")
 app.include_router(search.router, prefix="/api")
 app.include_router(highlights.router, prefix="/api")
 app.include_router(notes.router, prefix="/api")
+app.include_router(study.router, prefix="/api")
 app.include_router(qa.router, prefix="/api")
 app.include_router(meta.router, prefix="/api")

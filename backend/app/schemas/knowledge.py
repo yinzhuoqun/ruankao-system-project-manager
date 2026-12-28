@@ -10,6 +10,9 @@ class ChapterCard(BaseModel):
     day_to: int | None = None
     document_count: int = 0
     section_count: int = 0
+    # 章节首篇学习内容文档，知识地图可直接一步进入内容页
+    document_id: int | None = None
+    document_title: str | None = None
 
 
 class PartGroup(BaseModel):

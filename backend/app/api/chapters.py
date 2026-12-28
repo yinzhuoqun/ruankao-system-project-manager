@@ -17,13 +17,18 @@ router = APIRouter(prefix="/chapters", tags=["chapters"])
 
 def _chapter_cards(db: Session) -> list[ChapterCard]:
     chapters = db.scalars(select(Chapter).order_by(Chapter.sort_order, Chapter.id)).all()
-    doc_counts = dict(
-        db.execute(
-            select(Document.chapter_id, func.count(Document.id))
-            .where(Document.category == "learning", Document.chapter_id.is_not(None))
-            .group_by(Document.chapter_id)
-        ).all()
-    )
+    learning_docs = db.scalars(
+        select(Document)
+        .where(Document.category == "learning", Document.chapter_id.is_not(None))
+        .order_by(Document.sort_order, Document.id)
+    ).all()
+    primary_docs: dict[int, Document] = {}
+    doc_counts: dict[int, int] = {}
+    for doc in learning_docs:
+        if doc.chapter_id is None:
+            continue
+        doc_counts[doc.chapter_id] = doc_counts.get(doc.chapter_id, 0) + 1
+        primary_docs.setdefault(doc.chapter_id, doc)
     section_counts = dict(
         db.execute(
             select(Document.chapter_id, func.count(Section.id))
@@ -32,19 +37,24 @@ def _chapter_cards(db: Session) -> list[ChapterCard]:
             .group_by(Document.chapter_id)
         ).all()
     )
-    return [
-        ChapterCard(
-            id=ch.id,
-            code=ch.code,
-            title=ch.title,
-            importance=ch.importance,
-            day_from=ch.day_from,
-            day_to=ch.day_to,
-            document_count=int(doc_counts.get(ch.id, 0)),
-            section_count=int(section_counts.get(ch.id, 0)),
+    result: list[ChapterCard] = []
+    for ch in chapters:
+        primary = primary_docs.get(ch.id)
+        result.append(
+            ChapterCard(
+                id=ch.id,
+                code=ch.code,
+                title=ch.title,
+                importance=ch.importance,
+                day_from=ch.day_from,
+                day_to=ch.day_to,
+                document_count=int(doc_counts.get(ch.id, 0)),
+                section_count=int(section_counts.get(ch.id, 0)),
+                document_id=primary.id if primary else None,
+                document_title=primary.title if primary else None,
+            )
         )
-        for ch in chapters
-    ]
+    return result
 
 
 @router.get("", response_model=ChaptersResponse)

@@ -20,6 +20,8 @@ export interface ChapterCard {
   day_to: number | null
   document_count: number
   section_count: number
+  document_id?: number | null
+  document_title?: string | null
 }
 
 export interface PartGroup {
@@ -127,6 +129,13 @@ export interface UserNoteCreatePayload {
   note: string
   color: NoteColor
   category: NoteCategory
+}
+
+export interface StudySummaryOut {
+  today_seconds: number
+  document_today_seconds: number
+  document_seconds: number
+  total_seconds: number
 }
 
 export interface MetaResponse {

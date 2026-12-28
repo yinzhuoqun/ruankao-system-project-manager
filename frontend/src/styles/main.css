@@ -433,7 +433,8 @@ button {
 }
 
 .chapter-card {
-  display: block;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -446,6 +447,43 @@ button {
   border-color: var(--primary);
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(26, 127, 90, 0.1);
+}
+
+.chapter-card-main {
+  display: block;
+}
+
+.chapter-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.chapter-link {
+  font-size: 12.5px;
+  color: var(--text-3);
+  padding: 3px 8px;
+  border-radius: 999px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.chapter-link:hover {
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+}
+
+.chapter-link.primary {
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+  font-weight: 600;
+}
+
+.chapter-link.primary:hover {
+  background: var(--primary);
+  color: #fff;
 }
 
 .chapter-top {
@@ -803,6 +841,37 @@ button {
 .meta-text {
   font-size: 12.5px;
   color: var(--text-3);
+}
+
+/* 学习时长统计条 */
+.study-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 12px 0 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.study-bar-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.study-bar-label {
+  color: var(--text-3);
+}
+
+.study-bar strong {
+  color: var(--primary-dark);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .doc-intro {

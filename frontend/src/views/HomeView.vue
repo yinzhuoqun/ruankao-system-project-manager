@@ -116,22 +116,38 @@ onMounted(async () => {
           <span class="section-sub">{{ part.chapters.length }} 章</span>
         </div>
         <div class="chapter-grid">
-          <router-link
-            v-for="ch in part.chapters"
-            :key="ch.id"
-            :to="`/chapters/${encodeURIComponent(ch.code)}`"
-            class="chapter-card"
-          >
-            <div class="chapter-top">
-              <span class="chapter-code">{{ ch.code }}</span>
-              <span class="chapter-stars" :class="{ high: ch.importance >= 3 }">{{ stars(ch.importance) }}</span>
+          <div v-for="ch in part.chapters" :key="ch.id" class="chapter-card">
+            <router-link
+              :to="ch.document_id ? `/documents/${ch.document_id}` : `/chapters/${encodeURIComponent(ch.code)}`"
+              class="chapter-card-main"
+            >
+              <div class="chapter-top">
+                <span class="chapter-code">{{ ch.code }}</span>
+                <span class="chapter-stars" :class="{ high: ch.importance >= 3 }">{{ stars(ch.importance) }}</span>
+              </div>
+              <div class="chapter-title">{{ ch.title }}</div>
+              <div class="chapter-meta">
+                <span v-if="dayRange(ch)">{{ dayRange(ch) }}</span>
+                <span>{{ ch.section_count }} 个小节</span>
+                <span v-if="ch.document_count > 1">{{ ch.document_count }} 篇内容</span>
+              </div>
+            </router-link>
+            <div class="chapter-links">
+              <router-link
+                v-if="ch.document_id"
+                :to="`/documents/${ch.document_id}`"
+                class="chapter-link primary"
+              >
+                进入学习
+              </router-link>
+              <router-link
+                :to="`/chapters/${encodeURIComponent(ch.code)}`"
+                class="chapter-link"
+              >
+                考点速记
+              </router-link>
             </div>
-            <div class="chapter-title">{{ ch.title }}</div>
-            <div class="chapter-meta">
-              <span v-if="dayRange(ch)">{{ dayRange(ch) }}</span>
-              <span>{{ ch.section_count }} 个小节</span>
-            </div>
-          </router-link>
+          </div>
         </div>
       </section>
 

@@ -8,11 +8,19 @@ import {
   deleteNote,
   fetchDocument,
   fetchDocumentNotes,
+  fetchStudySummary,
+  reportStudyTime,
   updateNote,
 } from '@/api'
 import { apiErrorMessage } from '@/api/http'
 import MarkdownView from '@/components/MarkdownView.vue'
-import type { DocumentDetail, NoteCategory, NoteColor, UserNoteOut } from '@/types'
+import type {
+  DocumentDetail,
+  NoteCategory,
+  NoteColor,
+  StudySummaryOut,
+  UserNoteOut,
+} from '@/types'
 import { renderHighlight } from '@/utils/markdown'
 
 const route = useRoute()
@@ -91,6 +99,104 @@ const menuText = ref('')
 const menuQuote = ref('')
 const menuSaving = ref(false)
 let pendingSelection: PendingSelection | null = null
+
+/* ---------- 学习时长统计（学习排行榜数据来源） ---------- */
+
+const STUDY_FLUSH_SECONDS = 15
+const STUDY_IDLE_MS = 5 * 60 * 1000
+const STUDY_ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'wheel']
+
+const studySummary = ref<StudySummaryOut | null>(null)
+const studyPending = ref(0)
+const studySession = ref(0)
+let studyDocId: number | null = null
+let studyTimer: number | undefined
+let studyLastActivityAt = Date.now()
+
+const studyTodaySeconds = computed(
+  () => (studySummary.value?.today_seconds ?? 0) + studyPending.value,
+)
+const studyDocSeconds = computed(
+  () => (studySummary.value?.document_seconds ?? 0) + studyPending.value,
+)
+
+function formatStudyDuration(seconds: number) {
+  const total = Math.max(0, Math.floor(seconds))
+  if (total < 60) return `${total} 秒`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return `${minutes} 分钟`
+  const hours = Math.floor(minutes / 60)
+  const restMinutes = minutes % 60
+  return restMinutes ? `${hours} 小时 ${restMinutes} 分钟` : `${hours} 小时`
+}
+
+function formatStudyClock(seconds: number) {
+  const total = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return hours > 0
+    ? `${pad(hours)}:${pad(minutes)}:${pad(secs)}`
+    : `${pad(minutes)}:${pad(secs)}`
+}
+
+function markStudyActivity() {
+  studyLastActivityAt = Date.now()
+}
+
+function tickStudy() {
+  if (studyDocId == null) return
+  if (document.visibilityState !== 'visible') return
+  if (Date.now() - studyLastActivityAt >= STUDY_IDLE_MS) return
+  studyPending.value += 1
+  studySession.value += 1
+  if (studyPending.value >= STUDY_FLUSH_SECONDS) void flushStudyTime()
+}
+
+function flushStudyTime(): Promise<void> {
+  const docId = studyDocId
+  const seconds = studyPending.value
+  if (docId == null || seconds <= 0) return Promise.resolve()
+  studyPending.value = 0
+  return reportStudyTime(docId, seconds)
+    .then((res) => {
+      if (studyDocId === docId) studySummary.value = res
+    })
+    .catch(() => {
+      if (studyDocId === docId) studyPending.value += seconds
+    })
+}
+
+function flushStudyTimeOnUnload() {
+  const docId = studyDocId
+  const seconds = studyPending.value
+  if (docId == null || seconds <= 0) return
+  const token = localStorage.getItem('rk_token')
+  if (!token) return
+  studyPending.value = 0
+  try {
+    void fetch('/api/study/heartbeat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ document_id: docId, seconds }),
+      keepalive: true,
+    }).catch(() => undefined)
+  } catch {
+    studyPending.value += seconds
+  }
+}
+
+function onStudyVisibilityChange() {
+  if (document.visibilityState === 'hidden') {
+    void flushStudyTime()
+  } else {
+    markStudyActivity()
+  }
+}
 
 const availableNoteCategories = computed(
   () =>
@@ -714,6 +820,12 @@ async function scrollToHash(smooth = false) {
 
 async function load() {
   loading.value = true
+  // 切换文档前先提交上一篇未上报的学习时长
+  await flushStudyTime()
+  studyDocId = null
+  studyPending.value = 0
+  studySession.value = 0
+  studySummary.value = null
   detail.value = null
   notes.value = []
   closeNoteMenu()
@@ -725,17 +837,24 @@ async function load() {
   activeSectionId.value = null
   sideTab.value = 'highlights'
   try {
-    const [docResult, notesResult] = await Promise.allSettled([
+    const [docResult, notesResult, studyResult] = await Promise.allSettled([
       fetchDocument(String(route.params.id)),
       fetchDocumentNotes(String(route.params.id)),
+      fetchStudySummary(String(route.params.id)),
     ])
     if (docResult.status === 'rejected') throw docResult.reason
     detail.value = docResult.value
+    if (studyResult.status === 'fulfilled') {
+      studySummary.value = studyResult.value
+    }
     if (notesResult.status === 'fulfilled') {
       notes.value = orderNotes(notesResult.value)
     } else {
       ElMessage.error(apiErrorMessage(notesResult.reason, '加载笔记失败'))
     }
+    studyDocId = docResult.value.document.id
+    studySession.value = 0
+    studyLastActivityAt = Date.now()
     sideTab.value = notes.value.length ? 'notes' : 'highlights'
     loading.value = false
     await nextTick()
@@ -788,6 +907,12 @@ onMounted(() => {
   document.addEventListener('pointerdown', onGlobalPointerDown)
   document.addEventListener('keydown', onGlobalKeydown)
   window.addEventListener('resize', onWindowResize)
+  document.addEventListener('visibilitychange', onStudyVisibilityChange)
+  window.addEventListener('pagehide', flushStudyTimeOnUnload)
+  for (const eventName of STUDY_ACTIVITY_EVENTS) {
+    window.addEventListener(eventName, markStudyActivity, { passive: true })
+  }
+  studyTimer = window.setInterval(tickStudy, 1000)
   void load()
 })
 onBeforeUnmount(() => {
@@ -795,6 +920,13 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onGlobalPointerDown)
   document.removeEventListener('keydown', onGlobalKeydown)
   window.removeEventListener('resize', onWindowResize)
+  document.removeEventListener('visibilitychange', onStudyVisibilityChange)
+  window.removeEventListener('pagehide', flushStudyTimeOnUnload)
+  for (const eventName of STUDY_ACTIVITY_EVENTS) {
+    window.removeEventListener(eventName, markStudyActivity)
+  }
+  if (studyTimer) window.clearInterval(studyTimer)
+  void flushStudyTime()
   document.body.classList.remove('drawer-open')
 })
 </script>
@@ -891,6 +1023,21 @@ onBeforeUnmount(() => {
             <span v-if="notes.length" class="meta-text">{{ notes.length }} 条笔记</span>
           </div>
         </header>
+
+        <div class="study-bar">
+          <span class="study-bar-item">
+            <span class="study-bar-label">本次学习</span>
+            <strong>{{ formatStudyClock(studySession) }}</strong>
+          </span>
+          <span class="study-bar-item">
+            <span class="study-bar-label">今日学习</span>
+            <strong>{{ formatStudyDuration(studyTodaySeconds) }}</strong>
+          </span>
+          <span class="study-bar-item">
+            <span class="study-bar-label">本篇累计</span>
+            <strong>{{ formatStudyDuration(studyDocSeconds) }}</strong>
+          </span>
+        </div>
 
         <div v-if="detail.intro_md" class="doc-intro" data-note-scope="intro">
           <MarkdownView :source="detail.intro_md" />

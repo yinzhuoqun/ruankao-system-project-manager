@@ -1,6 +1,16 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, JSON, SmallInteger, String
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.mysql import MEDIUMTEXT, VARBINARY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -165,6 +175,30 @@ class UserNote(Base):
     color: Mapped[str] = mapped_column(String(16), default="yellow", nullable=False)
     # 重点 / 易错 / 疑问 / 待复习 / 其他
     category: Mapped[str] = mapped_column(String(16), default="重点", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class StudyLog(Base):
+    """学习时长：按用户 + 文档 + 日期累计，用于个人统计与学习排行榜。"""
+
+    __tablename__ = "study_logs"
+    __table_args__ = (
+        UniqueConstraint("user_id", "document_id", "study_date", name="uq_study_logs_user_doc_date"),
+        Index("ix_study_logs_study_date", "study_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    study_date: Mapped[date] = mapped_column(Date, nullable=False)
+    duration_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
