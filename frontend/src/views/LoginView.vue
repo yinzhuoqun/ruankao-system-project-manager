@@ -6,6 +6,7 @@ import { ElMessage } from 'element-plus'
 import { resetPassword } from '@/api'
 import { apiErrorMessage } from '@/api/http'
 import { EMAIL_RE, useEmailCode } from '@/composables/useEmailCode'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -123,6 +124,9 @@ async function submitReset() {
 
 <template>
   <div class="login-page">
+    <div class="login-theme-toggle">
+      <ThemeToggle />
+    </div>
     <div class="login-card">
       <div class="login-brand">
         <span class="brand-mark">高项</span>

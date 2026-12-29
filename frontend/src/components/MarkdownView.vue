@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { useThemeStore } from '@/stores/theme'
 import { renderMarkdown } from '@/utils/markdown'
-import { renderMermaidIn } from '@/utils/mermaid'
+import { refreshMermaidIn, renderMermaidIn } from '@/utils/mermaid'
 
 const props = defineProps<{ source: string }>()
 
+const theme = useThemeStore()
 const root = ref<HTMLElement | null>(null)
 const html = computed(() => renderMarkdown(props.source || ''))
 
@@ -17,6 +19,14 @@ function scheduleRender() {
     if (root.value) void renderMermaidIn(root.value)
   }, 30)
 }
+
+watch(
+  () => theme.mode,
+  async () => {
+    await nextTick()
+    if (root.value) void refreshMermaidIn(root.value)
+  },
+)
 
 watch(html, async () => {
   await nextTick()

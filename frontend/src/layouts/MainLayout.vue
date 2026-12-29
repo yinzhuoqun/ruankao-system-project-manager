@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import BackToTop from '@/components/BackToTop.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -64,20 +65,23 @@ onMounted(() => {
             排行榜
           </router-link>
         </nav>
-        <el-dropdown trigger="click">
-          <span class="user-chip">
-            <el-icon><User /></el-icon>
-            <span class="user-name">{{ auth.user?.username || '用户' }}</span>
-            <el-icon><ArrowDown /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item disabled>已登录：{{ auth.user?.username }}</el-dropdown-item>
-              <el-dropdown-item @click="goProfile">个人中心</el-dropdown-item>
-              <el-dropdown-item divided @click="logout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <div class="topbar-actions">
+          <ThemeToggle />
+          <el-dropdown trigger="click">
+            <span class="user-chip">
+              <el-icon><User /></el-icon>
+              <span class="user-name">{{ auth.user?.username || '用户' }}</span>
+              <el-icon><ArrowDown /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item disabled>已登录：{{ auth.user?.username }}</el-dropdown-item>
+                <el-dropdown-item @click="goProfile">个人中心</el-dropdown-item>
+                <el-dropdown-item divided @click="logout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </div>
     </header>
     <main class="page-main">

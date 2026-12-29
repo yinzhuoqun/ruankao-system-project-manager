@@ -5,18 +5,29 @@
   --text: #1e2621;
   --text-2: #4a5650;
   --text-3: #7c8882;
+  --text-strong: #16211b;
+  --faint: #c3ccc7;
   --border: #e4e9e4;
+  --border-strong: #cfd8d2;
   --primary: #1a7f5a;
   --primary-dark: #14674a;
   --primary-soft: #e8f2ee;
   --amber: #b45309;
   --amber-soft: #fdf3e3;
+  --amber-border: #f3dfc0;
   --red: #c0392b;
   --red-soft: #fdecea;
   --blue: #1d4ed8;
   --blue-soft: #eaf1fe;
   --purple: #6d28d9;
   --purple-soft: #f3effe;
+  --star: #e0a52e;
+  --code-bg: #eef2ef;
+  --code-block-bg: #f6f8f6;
+  --topbar-bg: rgba(255, 255, 255, 0.92);
+  --hero-gradient: linear-gradient(135deg, #ffffff 0%, #eef6f2 100%);
+  --login-glow: #e3f0ea;
+  --search-mark-bg: #fde68a;
   --shadow-sm: 0 1px 2px rgba(24, 39, 32, 0.05);
   --shadow-md: 0 6px 24px rgba(24, 39, 32, 0.08);
 
@@ -30,6 +41,50 @@
   --el-border-radius-base: 8px;
   --el-font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system,
     'Segoe UI', sans-serif;
+}
+
+/* ---------- 深色模式 ---------- */
+html.dark {
+  color-scheme: dark;
+  --bg: #0f1512;
+  --surface: #161e1a;
+  --surface-soft: #1c2621;
+  --text: #e4ece7;
+  --text-2: #b2c0b8;
+  --text-3: #84938b;
+  --text-strong: #f2f7f4;
+  --faint: #3f4f47;
+  --border: #293630;
+  --border-strong: #3a4a42;
+  --primary: #34b483;
+  --primary-dark: #66d1a7;
+  --primary-soft: #1a2f27;
+  --amber: #e5a54b;
+  --amber-soft: #33280f;
+  --amber-border: #4a3a1e;
+  --red: #f07167;
+  --red-soft: #3a1e1c;
+  --blue: #74a9f7;
+  --blue-soft: #17263d;
+  --purple: #b494f5;
+  --purple-soft: #251d3a;
+  --star: #f0b84a;
+  --code-bg: #243029;
+  --code-block-bg: #111815;
+  --topbar-bg: rgba(22, 30, 26, 0.88);
+  --hero-gradient: linear-gradient(135deg, #1a2420 0%, #16241e 100%);
+  --login-glow: rgba(52, 180, 131, 0.12);
+  --search-mark-bg: rgba(250, 204, 21, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+
+  --el-color-primary: #34b483;
+  --el-color-primary-light-3: #2a8e68;
+  --el-color-primary-light-5: #226f54;
+  --el-color-primary-light-7: #1b523f;
+  --el-color-primary-light-8: #174234;
+  --el-color-primary-light-9: #1a2f27;
+  --el-color-primary-dark-2: #4fc797;
 }
 
 * {
@@ -76,7 +131,7 @@ button {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--topbar-bg);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
@@ -164,6 +219,40 @@ button {
   background: var(--surface-soft);
 }
 
+.topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.theme-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+  background: var(--surface-soft);
+}
+
+.login-theme-toggle {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 10;
+}
+
 .page-main {
   flex: 1 1 auto;
   width: 100%;
@@ -196,7 +285,7 @@ button {
 }
 
 .crumbs .sep {
-  color: #c3ccc7;
+  color: var(--faint);
 }
 
 .crumbs .current {
@@ -228,13 +317,13 @@ button {
 }
 
 .chapter-stars {
-  color: #c9d1cc;
+  color: var(--faint);
   letter-spacing: 1px;
   font-size: 13px;
 }
 
 .chapter-stars.high {
-  color: #e0a52e;
+  color: var(--star);
 }
 
 /* ---------- 登录 ---------- */
@@ -245,7 +334,7 @@ button {
   justify-content: center;
   padding: 24px;
   background:
-    radial-gradient(1100px 500px at 50% -10%, #e3f0ea 0%, rgba(227, 240, 234, 0) 70%),
+    radial-gradient(1100px 500px at 50% -10%, var(--login-glow) 0%, transparent 70%),
     var(--bg);
 }
 
@@ -359,7 +448,7 @@ button {
 
 /* ---------- 首页 ---------- */
 .hero {
-  background: linear-gradient(135deg, #ffffff 0%, #eef6f2 100%);
+  background: var(--hero-gradient);
   border: 1px solid var(--border);
   border-radius: 18px;
   padding: 36px 36px 30px;
@@ -381,7 +470,7 @@ button {
   font-size: 30px;
   line-height: 1.3;
   font-weight: 700;
-  color: #16211b;
+  color: var(--text-strong);
   letter-spacing: 0.2px;
 }
 
@@ -409,7 +498,7 @@ button {
   gap: 12px 36px;
   margin-top: 26px;
   padding-top: 20px;
-  border-top: 1px dashed #d5e2db;
+  border-top: 1px dashed var(--border);
 }
 
 .stat-num {
@@ -717,7 +806,7 @@ button {
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
-  scrollbar-color: #cfd8d3 transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .doc-outline::-webkit-scrollbar,
@@ -727,7 +816,7 @@ button {
 
 .doc-outline::-webkit-scrollbar-thumb,
 .doc-highlights::-webkit-scrollbar-thumb {
-  background: #cfd8d3;
+  background: var(--border-strong);
   border-radius: 999px;
 }
 
@@ -826,7 +915,7 @@ button {
   font-size: 25px;
   line-height: 1.35;
   font-weight: 700;
-  color: #16211b;
+  color: var(--text-strong);
 }
 
 .doc-meta {
@@ -884,7 +973,7 @@ button {
 }
 
 .section-heading {
-  color: #16211b;
+  color: var(--text-strong);
   font-weight: 700;
   line-height: 1.4;
   scroll-margin-top: 78px;
@@ -1058,7 +1147,7 @@ h4.section-heading {
 .hl-card-text code {
   font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.9em;
-  background: #eef2ef;
+  background: var(--code-bg);
   padding: 0.08em 0.35em;
   border-radius: 4px;
 }
@@ -1531,7 +1620,7 @@ h4.section-heading {
   line-height: 1.65;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #cfd8d2;
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   box-shadow: inset 0 1px 2px rgba(24, 39, 32, 0.03);
 }
@@ -1653,6 +1742,89 @@ mark.user-note-mark:hover {
   filter: brightness(0.97);
 }
 
+html.dark mark.user-note-mark.note-color-yellow {
+  --note-bg: #5c4a0e;
+}
+
+html.dark mark.user-note-mark.note-color-orange {
+  --note-bg: #5c3312;
+}
+
+html.dark mark.user-note-mark.note-color-red {
+  --note-bg: #5c2222;
+}
+
+html.dark mark.user-note-mark.note-color-gray {
+  --note-bg: #33393c;
+}
+
+html.dark mark.user-note-mark.note-color-green {
+  --note-bg: #1d4a2a;
+}
+
+html.dark mark.user-note-mark.note-color-blue {
+  --note-bg: #1b3a5c;
+}
+
+html.dark mark.user-note-mark.note-color-pink {
+  --note-bg: #5c2440;
+}
+
+html.dark mark.user-note-mark.note-color-purple {
+  --note-bg: #3b2a63;
+}
+
+/* 深色模式下代码高亮配色 */
+html.dark .hljs {
+  color: #c9d1d9;
+  background: transparent;
+}
+
+html.dark .hljs-comment,
+html.dark .hljs-quote {
+  color: #8b949e;
+}
+
+html.dark .hljs-keyword,
+html.dark .hljs-selector-tag,
+html.dark .hljs-type,
+html.dark .hljs-doctag,
+html.dark .hljs-template-tag,
+html.dark .hljs-template-variable,
+html.dark .hljs-variable.language_ {
+  color: #ff7b72;
+}
+
+html.dark .hljs-string,
+html.dark .hljs-regexp,
+html.dark .hljs-attr,
+html.dark .hljs-attribute {
+  color: #a5d6ff;
+}
+
+html.dark .hljs-title,
+html.dark .hljs-title.function_,
+html.dark .hljs-section {
+  color: #d2a8ff;
+}
+
+html.dark .hljs-number,
+html.dark .hljs-literal,
+html.dark .hljs-symbol,
+html.dark .hljs-bullet {
+  color: #79c0ff;
+}
+
+html.dark .hljs-built_in,
+html.dark .hljs-meta {
+  color: #ffa657;
+}
+
+html.dark .hljs-name,
+html.dark .hljs-tag {
+  color: #7ee787;
+}
+
 /* ---------- Markdown 正文 ---------- */
 .markdown-body {
   font-size: 15.5px;
@@ -1678,7 +1850,7 @@ mark.user-note-mark:hover {
 .markdown-body h3,
 .markdown-body h4,
 .markdown-body h5 {
-  color: #16211b;
+  color: var(--text-strong);
   font-weight: 700;
   line-height: 1.4;
 }
@@ -1702,7 +1874,7 @@ mark.user-note-mark:hover {
 }
 
 .markdown-body strong {
-  color: #111a15;
+  color: var(--text-strong);
   font-weight: 600;
 }
 
@@ -1750,7 +1922,7 @@ mark.user-note-mark:hover {
 .markdown-body code {
   font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.86em;
-  background: #eef2ef;
+  background: var(--code-bg);
   padding: 0.12em 0.4em;
   border-radius: 4px;
 }
@@ -1758,7 +1930,7 @@ mark.user-note-mark:hover {
 .markdown-body pre {
   margin: 0.9rem 0;
   padding: 0.9rem 1rem;
-  background: #f6f8f6;
+  background: var(--code-block-bg);
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow-x: auto;
@@ -1854,7 +2026,7 @@ mark.user-note-mark:hover {
 .mermaid-block {
   margin: 1rem 0;
   padding: 1rem;
-  background: #fbfcfb;
+  background: var(--surface-soft);
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow-x: auto;
@@ -1980,7 +2152,7 @@ mark.user-note-mark:hover {
 }
 
 .result-snippet mark {
-  background: #fde68a;
+  background: var(--search-mark-bg);
   color: inherit;
   padding: 0 2px;
   border-radius: 3px;
@@ -2226,7 +2398,7 @@ mark.user-note-mark:hover {
 }
 
 .msg-row.user .msg-avatar {
-  background: #eef2ef;
+  background: var(--code-bg);
   color: var(--text-2);
 }
 
@@ -2853,7 +3025,7 @@ mark.user-note-mark:hover {
   justify-content: space-between;
   gap: 18px;
   flex-wrap: wrap;
-  background: linear-gradient(135deg, #ffffff 0%, #eef6f2 100%);
+  background: var(--hero-gradient);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 18px 24px;
@@ -3344,7 +3516,7 @@ mark.user-note-mark:hover {
   padding: 14px 16px;
   border-radius: 10px;
   background: var(--amber-soft);
-  border: 1px solid #f3dfc0;
+  border: 1px solid var(--amber-border);
 }
 
 .profile-email-tip {
