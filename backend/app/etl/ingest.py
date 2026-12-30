@@ -11,7 +11,16 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.base import SessionLocal
 from app.db.migrate import ensure_schema
-from app.db.models import Chapter, Chunk, Document, EmbeddingCache, Highlight, Section
+from app.db.models import (
+    Chapter,
+    Chunk,
+    Document,
+    EmbeddingCache,
+    Highlight,
+    Section,
+    UserDocumentProgress,
+    UserNote,
+)
 from app.etl.chunker import ChunkData, chunk_section
 from app.etl.parser import extract_highlights, parse_markdown
 from app.services.embedding import (
@@ -220,6 +229,140 @@ def delete_document_data(db: Session, document_id: int) -> None:
     db.execute(delete(Document).where(Document.id == document_id))
 
 
+def snapshot_user_data(
+    db: Session, document_id: int
+) -> tuple[
+    list[tuple[int, int, str, int]],
+    list[dict],
+    list[tuple[int, int | None]],
+]:
+    """重新生成文档前，暂存该篇的用户笔记与阅读进度，避免随小节删除而丢失。"""
+    old_sections = [
+        (sec.id, sec.level, sec.title, sec.sort_order)
+        for sec in db.scalars(
+            select(Section)
+            .where(Section.document_id == document_id)
+            .order_by(Section.sort_order, Section.id)
+        )
+    ]
+    saved_notes = [
+        {
+            "user_id": note.user_id,
+            "section_id": note.section_id,
+            "start_offset": note.start_offset,
+            "end_offset": note.end_offset,
+            "quote": note.quote,
+            "note": note.note,
+            "color": note.color,
+            "category": note.category,
+            "created_at": note.created_at,
+            "updated_at": note.updated_at,
+        }
+        for note in db.scalars(
+            select(UserNote).where(UserNote.document_id == document_id)
+        )
+    ]
+    saved_progress = [
+        (row.id, row.section_id)
+        for row in db.scalars(
+            select(UserDocumentProgress).where(
+                UserDocumentProgress.document_id == document_id
+            )
+        )
+    ]
+    return old_sections, saved_notes, saved_progress
+
+
+def map_section_ids(
+    old_sections: list[tuple[int, int, str, int]],
+    new_sections: list[tuple[int, int, str, int, str]],
+) -> dict[int, int]:
+    """旧小节 id -> 新小节 id：优先按层级+标题匹配，其次按顺序匹配。"""
+    by_key: dict[tuple[int, str], list[int]] = {}
+    by_order: dict[int, int] = {}
+    for nid, level, title, sort_order, _content_md in new_sections:
+        by_key.setdefault((level, title.strip()), []).append(nid)
+        by_order[sort_order] = nid
+    used: set[int] = set()
+    mapping: dict[int, int] = {}
+    for sid, level, title, sort_order in old_sections:
+        target = next(
+            (cid for cid in by_key.get((level, title.strip()), []) if cid not in used),
+            None,
+        )
+        if target is None:
+            candidate = by_order.get(sort_order)
+            if candidate is not None and candidate not in used:
+                target = candidate
+        if target is None:
+            remaining = [
+                (nid, order)
+                for nid, _level, _title, order, _content in new_sections
+                if nid not in used
+            ]
+            if remaining:
+                target = min(remaining, key=lambda item: abs(item[1] - sort_order))[0]
+        if target is not None:
+            used.add(target)
+            mapping[sid] = target
+    return mapping
+
+
+def find_section_by_quote(
+    new_sections: list[tuple[int, int, str, int, str]], quote: str
+) -> int | None:
+    text = (quote or "").strip()
+    if len(text) < 2:
+        return None
+    for nid, _level, _title, _sort_order, content_md in new_sections:
+        if text in content_md:
+            return nid
+    return None
+
+
+def restore_user_data(
+    db: Session,
+    document_id: int,
+    old_sections: list[tuple[int, int, str, int]],
+    saved_notes: list[dict],
+    saved_progress: list[tuple[int, int | None]],
+    new_sections: list[tuple[int, int, str, int, str]],
+) -> None:
+    """把暂存的用户笔记与阅读进度挂回重新生成后的文档/小节。"""
+    section_map = map_section_ids(old_sections, new_sections)
+    for note in saved_notes:
+        old_section_id = note["section_id"]
+        new_section_id = None
+        if old_section_id is not None:
+            new_section_id = section_map.get(old_section_id)
+            if new_section_id is None:
+                new_section_id = find_section_by_quote(new_sections, note["quote"])
+        db.add(
+            UserNote(
+                user_id=note["user_id"],
+                document_id=document_id,
+                section_id=new_section_id,
+                start_offset=note["start_offset"],
+                end_offset=note["end_offset"],
+                quote=note["quote"],
+                note=note["note"],
+                color=note["color"],
+                category=note["category"],
+                created_at=note["created_at"],
+                updated_at=note["updated_at"],
+            )
+        )
+    for progress_id, old_section_id in saved_progress:
+        new_section_id = (
+            section_map.get(old_section_id) if old_section_id is not None else None
+        )
+        db.execute(
+            update(UserDocumentProgress)
+            .where(UserDocumentProgress.id == progress_id)
+            .values(section_id=new_section_id)
+        )
+
+
 def get_or_compute_vectors(
     db: Session, provider, embed_texts: dict[str, str]
 ) -> dict[str, bytes]:
@@ -275,8 +418,16 @@ def ingest_source(
         return IngestResult(status="skipped")
 
     status = "updated" if existing else "created"
+    old_sections: list[tuple[int, int, str, int]] = []
+    saved_notes: list[dict] = []
+    saved_progress: list[tuple[int, int | None]] = []
     if existing:
-        delete_document_data(db, existing.id)
+        # 保留文档 id，仅重建小节/分段/速记点；用户笔记与阅读进度先暂存再挂回
+        old_sections, saved_notes, saved_progress = snapshot_user_data(db, existing.id)
+        db.execute(delete(Chunk).where(Chunk.document_id == existing.id))
+        db.execute(delete(Highlight).where(Highlight.document_id == existing.id))
+        db.execute(delete(UserNote).where(UserNote.document_id == existing.id))
+        db.execute(delete(Section).where(Section.document_id == existing.id))
         db.flush()
 
     parsed = parse_markdown(raw)
@@ -284,21 +435,34 @@ def ingest_source(
     chapter = chapter_map.get(src.chapter_code) if src.chapter_code else None
     root = f"{chapter.code} {chapter.title}" if chapter else title
 
-    doc = Document(
-        source_path=src.rel_path,
-        category=src.category,
-        title=title,
-        day=src.day,
-        chapter_id=chapter.id if chapter else None,
-        intro_md=parsed.intro_md or None,
-        content_hash=content_hash,
-        char_count=len(raw),
-        sort_order=src.sort_order,
-    )
-    db.add(doc)
+    if existing:
+        doc = existing
+        doc.category = src.category
+        doc.title = title
+        doc.day = src.day
+        doc.chapter_id = chapter.id if chapter else None
+        doc.intro_md = parsed.intro_md or None
+        doc.content_hash = content_hash
+        doc.char_count = len(raw)
+        doc.sort_order = src.sort_order
+        db.add(doc)
+    else:
+        doc = Document(
+            source_path=src.rel_path,
+            category=src.category,
+            title=title,
+            day=src.day,
+            chapter_id=chapter.id if chapter else None,
+            intro_md=parsed.intro_md or None,
+            content_hash=content_hash,
+            char_count=len(raw),
+            sort_order=src.sort_order,
+        )
+        db.add(doc)
     db.flush()
 
     section_ids: dict[int, int] = {}
+    new_sections: list[tuple[int, int, str, int, str]] = []
     draft_rows: list[tuple[int, ChunkData]] = []
     section_count = 0
     highlight_count = 0
@@ -321,6 +485,7 @@ def ingest_source(
         db.add(sec)
         db.flush()
         section_ids[idx] = sec.id
+        new_sections.append((sec.id, ps.level, ps.title, idx, ps.content_md))
         section_count += 1
 
         if ps.content_md.strip():
@@ -339,6 +504,16 @@ def ingest_source(
                 )
                 highlight_sort += 1
                 highlight_count += 1
+
+    if existing:
+        restore_user_data(
+            db,
+            doc.id,
+            old_sections,
+            saved_notes,
+            saved_progress,
+            new_sections,
+        )
 
     embedded = True
     vectors: dict[str, bytes] = {}
@@ -455,7 +630,7 @@ def main() -> None:
     arg_parser.add_argument(
         "--rebuild",
         action="store_true",
-        help="清空文档/小节/分段/速记点后全量重建（向量缓存保留）",
+        help="全量原地重建文档/小节/分段/速记点（保留文档 id、用户笔记与阅读进度，向量缓存保留）",
     )
     arg_parser.add_argument(
         "--only",
@@ -482,12 +657,8 @@ def main() -> None:
             return
 
         if args.rebuild and not args.only:
-            db.execute(delete(Chunk))
-            db.execute(delete(Highlight))
-            db.execute(delete(Section))
-            db.execute(delete(Document))
-            db.commit()
-            print("已清空文档数据（向量缓存保留）")
+            # 不清空文档表：逐篇原地重建，保留 document_id 与用户笔记、阅读进度等数据
+            print("开始全量重建文档内容（向量缓存保留，用户数据将按小节重新挂载）")
 
         sources = discover_sources(settings.content_root)
         if args.only:
@@ -517,6 +688,18 @@ def main() -> None:
                 f"[{res.status}] {src.rel_path} 小节 {res.sections} "
                 f"分段 {res.chunks} 速记点 {res.highlights}{flag}"
             )
+
+        if args.rebuild and not args.only:
+            # 清理源文件已被删除的文档（相应用户数据一并移除）
+            source_paths = [s.rel_path for s in sources]
+            stale_docs = db.scalars(
+                select(Document).where(Document.source_path.notin_(source_paths))
+            ).all()
+            for stale in stale_docs:
+                delete_document_data(db, stale.id)
+            if stale_docs:
+                db.commit()
+                print(f"已清理 {len(stale_docs)} 篇已删除源文件对应的文档")
 
         update_chapter_summaries(db, settings.content_root, chapter_map)
         update_chapter_day_ranges(db, chapter_map)
