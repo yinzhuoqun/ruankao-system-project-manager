@@ -432,11 +432,11 @@ function findNoteScope(node: Node | null): NoteScope | null {
   if (!el) return null
   const scopeEl = el.closest<HTMLElement>('[data-note-scope]')
   if (!scopeEl) return null
-  const container = scopeEl.querySelector<HTMLElement>('.markdown-body')
-  if (!container || !container.contains(node)) return null
+  // 整个小节范围（包含小节标题与正文）都允许做笔记
+  if (!scopeEl.contains(node)) return null
   const raw = scopeEl.dataset.noteScope
   const sectionId = raw && raw !== 'intro' ? Number(raw) : null
-  return { container, sectionId: sectionId != null && !Number.isNaN(sectionId) ? sectionId : null }
+  return { container: scopeEl, sectionId: sectionId != null && !Number.isNaN(sectionId) ? sectionId : null }
 }
 
 function boundaryOffset(textNodes: Text[], node: Node, offset: number): number {
@@ -580,12 +580,10 @@ async function refreshNoteMarks() {
   const article = articleRef.value
   if (!article) return
   article.querySelectorAll<HTMLElement>('[data-note-scope]').forEach((scopeEl) => {
-    const container = scopeEl.querySelector<HTMLElement>('.markdown-body')
-    if (!container) return
     const raw = scopeEl.dataset.noteScope
     const sectionId = raw && raw !== 'intro' ? Number(raw) : null
     const scopeNotes = notes.value.filter((note) => note.section_id === sectionId)
-    applyNoteMarks(container, scopeNotes)
+    applyNoteMarks(scopeEl, scopeNotes)
   })
 }
 
