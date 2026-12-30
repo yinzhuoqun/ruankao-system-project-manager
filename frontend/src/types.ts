@@ -401,6 +401,12 @@ export interface MockGenerateOut {
   skipped: number
 }
 
+export interface MockStatsOut {
+  digest: number
+  ai: number
+  total: number
+}
+
 export interface CaseQuestion {
   number: number
   text: string

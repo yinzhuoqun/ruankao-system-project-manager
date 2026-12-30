@@ -20,6 +20,7 @@ import type {
   MetaResponse,
   MockGenerateOut,
   MockStartOut,
+  MockStatsOut,
   MockSubmitOut,
   NoteCategory,
   QaSuggestionsOut,
@@ -326,6 +327,13 @@ export async function generateMockQuestions(payload: {
 }): Promise<MockGenerateOut> {
   const { data } = await http.post<MockGenerateOut>('/quiz/questions/generate', payload, {
     timeout: 180000,
+  })
+  return data
+}
+
+export async function fetchMockStats(chapterCode?: string): Promise<MockStatsOut> {
+  const { data } = await http.get<MockStatsOut>('/quiz/questions/stats', {
+    params: { chapter_code: chapterCode || undefined },
   })
   return data
 }

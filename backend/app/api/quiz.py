@@ -28,6 +28,7 @@ from app.schemas.quiz import (
     MockResultQuestion,
     MockStartIn,
     MockStartOut,
+    MockStatsOut,
     MockSubmitIn,
     MockSubmitOut,
     QuizAnswerIn,
@@ -367,6 +368,30 @@ async def _auto_generate_questions(user_id: int, chapter_code: str | None) -> No
         db.close()
 
 
+@router.get("/questions/stats", response_model=MockStatsOut)
+def mock_question_stats(
+    chapter_code: str | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MockStatsOut:
+    """当前范围的题库构成：教材题与 AI 题各有多少。"""
+    chapter_id: int | None = None
+    if chapter_code:
+        chapter = db.scalar(select(Chapter).where(Chapter.code == chapter_code))
+        if chapter is None:
+            raise HTTPException(status_code=404, detail="章节不存在")
+        chapter_id = chapter.id
+    stmt = select(QuizQuestion.source, func.count(QuizQuestion.id)).group_by(
+        QuizQuestion.source
+    )
+    if chapter_id is not None:
+        stmt = stmt.where(QuizQuestion.chapter_id == chapter_id)
+    counts = {source: int(count) for source, count in db.execute(stmt).all()}
+    digest = counts.get("digest", 0)
+    ai = counts.get("ai", 0)
+    return MockStatsOut(digest=digest, ai=ai, total=digest + ai)
+
+
 @router.post("/mock/start", response_model=MockStartOut)
 def start_mock_exam(
     payload: MockStartIn,
@@ -395,7 +420,18 @@ def start_mock_exam(
     rows = db.execute(stmt.order_by(QuizQuestion.id)).all()
     if not rows:
         raise HTTPException(status_code=400, detail="该范围题库暂无可用题目")
-    picked = random.sample(rows, min(payload.count, len(rows)))
+
+    # 组卷配额：有 AI 题时按比例保留名额，保证 AI 题能进入试卷
+    ai_rows = [row for row in rows if row[0].source == "ai"]
+    digest_rows = [row for row in rows if row[0].source != "ai"]
+    total_wanted = min(payload.count, len(rows))
+    ai_target = 0
+    if ai_rows:
+        ai_target = min(len(ai_rows), max(1, round(total_wanted * settings.quiz_ai_sample_ratio)))
+    digest_target = min(len(digest_rows), total_wanted - ai_target)
+    ai_target = min(len(ai_rows), total_wanted - digest_target)
+    picked = random.sample(ai_rows, ai_target) + random.sample(digest_rows, digest_target)
+    random.shuffle(picked)
     questions = [
         MockQuestionOut(
             uid=row.uid,

@@ -112,3 +112,9 @@ class MockGenerateIn(BaseModel):
 class MockGenerateOut(BaseModel):
     created: int
     skipped: int = 0
+
+
+class MockStatsOut(BaseModel):
+    digest: int = 0
+    ai: int = 0
+    total: int = 0

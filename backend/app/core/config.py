@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     semantic_min_score: float = 0.48
 
     # 模考题库 AI 扩充
-    quiz_ai_batch_size: int = 5            # 每次生成的题目数
+    quiz_ai_batch_size: int = 10           # 每次生成的题目数
+    quiz_ai_sample_ratio: float = 0.3      # 组卷时 AI 题目目标占比（有 AI 题时）
     quiz_ai_daily_limit: int = 20          # 单个用户 24 小时内手动扩充的题目上限
     quiz_ai_min_pool: int = 50             # 章节题量低于该值时，开考后自动补齐
     quiz_ai_auto_cooldown_minutes: int = 120  # 同一章节两次自动补齐的最小间隔

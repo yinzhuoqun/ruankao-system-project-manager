@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { fetchChapters, generateMockQuestions, startMockExam, submitMockExam } from '@/api'
+import {
+  fetchChapters,
+  fetchMockStats,
+  generateMockQuestions,
+  startMockExam,
+  submitMockExam,
+} from '@/api'
 import { apiErrorMessage } from '@/api/http'
-import type { ChapterCard, MockQuestion, MockResultQuestion, MockSubmitOut } from '@/types'
+import type { ChapterCard, MockQuestion, MockResultQuestion, MockStatsOut, MockSubmitOut } from '@/types'
 
 const COUNT_OPTIONS = [20, 30, 50, 75]
 const SECONDS_PER_QUESTION = 90
@@ -15,6 +21,7 @@ const chapterCode = ref('')
 const count = ref(30)
 const starting = ref(false)
 const generating = ref(false)
+const stats = ref<MockStatsOut | null>(null)
 const submitting = ref(false)
 const questions = ref<MockQuestion[]>([])
 const answers = ref<Record<string, string>>({})
@@ -116,11 +123,20 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = ''
 }
 
+async function loadStats() {
+  try {
+    stats.value = await fetchMockStats(chapterCode.value || undefined)
+  } catch {
+    stats.value = null
+  }
+}
+
 async function expandBank() {
   if (generating.value) return
   generating.value = true
   try {
     const res = await generateMockQuestions({ chapter_code: chapterCode.value || undefined })
+    await loadStats()
     if (res.created > 0) {
       ElMessage.success(
         `已新增 ${res.created} 道题${res.skipped ? `，过滤 ${res.skipped} 道` : ''}，下次组卷即可抽到`,
@@ -211,12 +227,17 @@ function backToSetup() {
 }
 
 onMounted(async () => {
+  void loadStats()
   try {
     const res = await fetchChapters()
     chapters.value = res.parts.flatMap((part) => part.chapters)
   } catch {
     // 忽略章节加载失败
   }
+})
+
+watch(chapterCode, () => {
+  void loadStats()
 })
 
 onBeforeUnmount(() => {
@@ -259,7 +280,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="mock-setup-tip">
-        每题建议 90 秒，本次预计 {{ estimatedMinutes }} 分钟；答题过程中请勿刷新页面。题库由教材练习题与 AI 扩充题组成。
+        每题建议 90 秒，本次预计 {{ estimatedMinutes }} 分钟；答题过程中请勿刷新页面。
+        <template v-if="stats">
+          当前范围题库：教材 {{ stats.digest }} 题 · AI {{ stats.ai }} 题，AI 题按约 30% 比例抽入试卷。
+        </template>
       </div>
       <div class="mock-setup-actions">
         <el-button type="primary" size="large" :loading="starting" @click="start">
@@ -287,6 +311,7 @@ onBeforeUnmount(() => {
             <div class="quiz-question-head">
               <span class="quiz-number">{{ currentIndex + 1 }}</span>
               <div class="quiz-stem" v-html="renderText(currentQuestion.stem)"></div>
+              <span v-if="currentQuestion.source === 'ai'" class="mock-ai-badge">AI 生成</span>
             </div>
             <ul class="quiz-options">
               <li v-for="opt in currentQuestion.options" :key="opt.key">
