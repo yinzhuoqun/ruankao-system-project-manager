@@ -16,6 +16,9 @@ from app.schemas.knowledge import (
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
+# 文档阅读进度达到该比例即视为已读完
+COMPLETED_DOCUMENT_RATIO = 0.95
+
 
 def document_summaries(db: Session, docs: list[Document]) -> list[DocumentSummary]:
     if not docs:
@@ -57,7 +60,6 @@ def document_summaries(db: Session, docs: list[Document]) -> list[DocumentSummar
 @router.get("", response_model=list[DocumentSummary])
 def list_documents(
     category: str | None = Query(default=None),
-    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[DocumentSummary]:
     stmt = select(Document).order_by(Document.sort_order, Document.id)
@@ -70,7 +72,6 @@ def list_documents(
 @router.get("/{document_id}", response_model=DocumentDetail)
 def get_document(
     document_id: int,
-    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DocumentDetail:
     doc = db.get(Document, document_id)
@@ -97,11 +98,16 @@ def get_document(
     index = sibling_ids.index(doc.id)
     prev_doc = siblings[index - 1] if index > 0 else None
     next_doc = siblings[index + 1] if index + 1 < len(siblings) else None
-    prev_summary = document_summaries(db, [prev_doc])[0] if prev_doc else None
-    next_summary = document_summaries(db, [next_doc])[0] if next_doc else None
+    # 一次统计当前文档与前后篇的摘要，避免重复查询小节数与章节信息
+    related_docs = [doc]
+    if prev_doc is not None:
+        related_docs.append(prev_doc)
+    if next_doc is not None:
+        related_docs.append(next_doc)
+    summary_map = {item.id: item for item in document_summaries(db, related_docs)}
 
     return DocumentDetail(
-        document=document_summaries(db, [doc])[0],
+        document=summary_map[doc.id],
         intro_md=doc.intro_md,
         sections=[
             SectionOut(
@@ -124,8 +130,8 @@ def get_document(
             )
             for item in highlights
         ],
-        prev_document=prev_summary,
-        next_document=next_summary,
+        prev_document=summary_map.get(prev_doc.id) if prev_doc is not None else None,
+        next_document=summary_map.get(next_doc.id) if next_doc is not None else None,
     )
 
 

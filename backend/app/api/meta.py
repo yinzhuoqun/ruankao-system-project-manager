@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_db
 from app.core.config import settings
-from app.db.models import Chapter, Chunk, Document, Highlight, Section, User
+from app.db.models import Chapter, Chunk, Document, Highlight, Section
 from app.schemas.knowledge import MetaResponse
 
 router = APIRouter(tags=["meta"])
@@ -12,7 +12,6 @@ router = APIRouter(tags=["meta"])
 
 @router.get("/meta", response_model=MetaResponse)
 def get_meta(
-    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MetaResponse:
     return MetaResponse(

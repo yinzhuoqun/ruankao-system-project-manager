@@ -3,8 +3,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.db.models import Document, Section, User, UserNote
-from app.schemas.notes import CATEGORY_COLORS, UserNoteCreate, UserNoteOut, UserNoteUpdate
+from app.db.models import Chapter, Document, Section, User, UserNote
+from app.schemas.notes import (
+    CATEGORY_COLORS,
+    UserNoteCreate,
+    UserNoteListItemOut,
+    UserNoteOut,
+    UserNoteUpdate,
+)
 
 router = APIRouter(tags=["notes"])
 
@@ -19,6 +25,33 @@ def get_owned_note(db: Session, note_id: int, user: User) -> UserNote:
     if note is None:
         raise HTTPException(status_code=404, detail="笔记不存在")
     return note
+
+
+@router.get("/notes", response_model=list[UserNoteListItemOut])
+def list_my_notes(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[UserNoteListItemOut]:
+    """我的笔记：聚合当前账号的全部笔记，附带来源文档与章节信息。"""
+    rows = db.execute(
+        select(UserNote, Document, Chapter, Section)
+        .join(Document, Document.id == UserNote.document_id)
+        .outerjoin(Chapter, Chapter.id == Document.chapter_id)
+        .outerjoin(Section, Section.id == UserNote.section_id)
+        .where(UserNote.user_id == user.id)
+        .order_by(UserNote.updated_at.desc(), UserNote.id.desc())
+    ).all()
+    return [
+        UserNoteListItemOut(
+            **UserNoteOut.model_validate(note).model_dump(),
+            document_title=document.title,
+            day=document.day,
+            chapter_code=chapter.code if chapter else None,
+            chapter_title=chapter.title if chapter else None,
+            section_title=section.title if section else None,
+        )
+        for note, document, chapter, section in rows
+    ]
 
 
 @router.get("/documents/{document_id}/notes", response_model=list[UserNoteOut])

@@ -57,3 +57,13 @@ class UserNoteOut(BaseModel):
     category: str
     created_at: datetime
     updated_at: datetime
+
+
+class UserNoteListItemOut(UserNoteOut):
+    """笔记聚合页条目：附带来源文档 / 章节 / 小节信息，便于跳回原文。"""
+
+    document_title: str
+    day: int | None = None
+    chapter_code: str | None = None
+    chapter_title: str | None = None
+    section_title: str | None = None

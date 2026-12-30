@@ -97,11 +97,18 @@ def keyword_search(
 
 
 def semantic_search(
-    db: Session, query: str, chapter_id: int | None = None, limit: int = 20
+    db: Session,
+    query: str,
+    chapter_id: int | None = None,
+    limit: int = 20,
+    min_score: float | None = None,
 ) -> list[tuple[int, float]]:
     provider = get_embedding_provider()
     vector = np.asarray(provider.embed_query(query), dtype=np.float32)
-    return vector_index.search(db, vector, limit, chapter_id)
+    results = vector_index.search(db, vector, limit, chapter_id)
+    if min_score is None:
+        return results
+    return [(chunk_id, score) for chunk_id, score in results if score >= min_score]
 
 
 def fuse_rrf(

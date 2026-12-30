@@ -100,8 +100,61 @@ md.core.ruler.after('inline', 'callout_tags', (state) => {
   }
 })
 
-export function renderMarkdown(source: string): string {
-  return md.render(source || '')
+const CITATION_RE = /\[(\d{1,2})\]/g
+
+md.core.ruler.after('inline', 'citation_refs', (state) => {
+  // 仅当调用方声明了引用数量（AI 回答）时，才把正文里的 [n] 渲染成可点击引用
+  const env = state.env as { citationCount?: number } | undefined
+  const max = Number(env?.citationCount || 0)
+  if (max <= 0) return
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const core = state as any
+  for (const blockToken of core.tokens) {
+    if (blockToken.type !== 'inline' || !blockToken.children) continue
+    const next: unknown[] = []
+    for (const child of blockToken.children) {
+      if (child.type !== 'text') {
+        next.push(child)
+        continue
+      }
+      const text: string = child.content
+      let lastIndex = 0
+      let matched = false
+      let match: RegExpExecArray | null
+      CITATION_RE.lastIndex = 0
+      while ((match = CITATION_RE.exec(text))) {
+        const index = Number(match[1])
+        if (index < 1 || index > max) continue
+        matched = true
+        if (match.index > lastIndex) {
+          const token = new core.Token('text', '', 0)
+          token.content = text.slice(lastIndex, match.index)
+          next.push(token)
+        }
+        const htmlToken = new core.Token('html_inline', '', 0)
+        htmlToken.content = `<button type="button" class="citation-ref" data-citation="${index}" title="查看引用 [${index}]">${index}</button>`
+        next.push(htmlToken)
+        lastIndex = match.index + match[0].length
+      }
+      if (!matched) {
+        next.push(child)
+        continue
+      }
+      if (lastIndex < text.length) {
+        const token = new core.Token('text', '', 0)
+        token.content = text.slice(lastIndex)
+        next.push(token)
+      }
+    }
+    blockToken.children = next
+  }
+})
+
+export function renderMarkdown(
+  source: string,
+  options?: { citationCount?: number },
+): string {
+  return md.render(source || '', { citationCount: options?.citationCount || 0 })
 }
 
 function balanceBoldMarkers(text: string): string {

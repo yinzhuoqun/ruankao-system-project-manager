@@ -5,11 +5,13 @@ import { useThemeStore } from '@/stores/theme'
 import { renderMarkdown } from '@/utils/markdown'
 import { refreshMermaidIn, renderMermaidIn } from '@/utils/mermaid'
 
-const props = defineProps<{ source: string }>()
+const props = defineProps<{ source: string; citationCount?: number }>()
 
 const theme = useThemeStore()
 const root = ref<HTMLElement | null>(null)
-const html = computed(() => renderMarkdown(props.source || ''))
+const html = computed(() =>
+  renderMarkdown(props.source || '', { citationCount: props.citationCount || 0 }),
+)
 
 let timer: number | undefined
 

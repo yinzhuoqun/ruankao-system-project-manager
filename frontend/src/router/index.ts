@@ -13,16 +13,23 @@ const router = createRouter({
       path: '/',
       component: () => import('@/layouts/MainLayout.vue'),
       children: [
-        { path: '', name: 'home', component: () => import('@/views/HomeView.vue') },
+        {
+          path: '',
+          name: 'home',
+          component: () => import('@/views/HomeView.vue'),
+          meta: { public: true },
+        },
         {
           path: 'chapters/:code',
           name: 'chapter',
           component: () => import('@/views/ChapterView.vue'),
+          meta: { public: true },
         },
         {
           path: 'documents/:id',
           name: 'document',
           component: () => import('@/views/DocumentView.vue'),
+          meta: { public: true },
         },
         { path: 'search', name: 'search', component: () => import('@/views/SearchView.vue') },
         { path: 'qa', name: 'qa', component: () => import('@/views/QaView.vue') },
@@ -30,6 +37,27 @@ const router = createRouter({
           path: 'highlights',
           name: 'highlights',
           component: () => import('@/views/HighlightsView.vue'),
+          meta: { public: true },
+        },
+        {
+          path: 'wrong-book',
+          name: 'wrong-book',
+          component: () => import('@/views/WrongBookView.vue'),
+        },
+        {
+          path: 'mock-exam',
+          name: 'mock-exam',
+          component: () => import('@/views/MockExamView.vue'),
+        },
+        {
+          path: 'cases',
+          name: 'cases',
+          component: () => import('@/views/CaseReviewView.vue'),
+        },
+        {
+          path: 'notes',
+          name: 'notes',
+          component: () => import('@/views/NotesView.vue'),
         },
         {
           path: 'leaderboard',
@@ -46,9 +74,14 @@ const router = createRouter({
           name: 'admin',
           component: () => import('@/views/AdminView.vue'),
         },
+        {
+          path: ':pathMatch(.*)*',
+          name: 'not-found',
+          component: () => import('@/views/NotFoundView.vue'),
+          meta: { public: true },
+        },
       ],
     },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition

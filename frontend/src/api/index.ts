@@ -3,6 +3,8 @@ import type {
   AdminUserOut,
   AdminUserUpdate,
   AiUsageLogOut,
+  CaseCheck,
+  CaseItem,
   ChapterDetail,
   ChaptersResponse,
   ConversationDetail,
@@ -12,17 +14,26 @@ import type {
   DocumentProgressOut,
   DocumentSummary,
   GoalSuggestionsOut,
+  HighlightMarkOut,
+  HighlightMarkStatus,
   HighlightsResponse,
   MetaResponse,
+  MockStartOut,
+  MockSubmitOut,
   NoteCategory,
   QaSuggestionsOut,
+  QuizAnswerOut,
+  QuizSectionOut,
   SearchResponse,
+  StudyHomeOut,
   StudyLeaderboardOut,
   StudySummaryOut,
   TokenResponse,
   UserNoteCreatePayload,
+  UserNoteListItem,
   UserNoteOut,
   UserOut,
+  WrongBookOut,
 } from '@/types'
 
 export async function login(username: string, password: string): Promise<TokenResponse> {
@@ -166,6 +177,11 @@ export async function deleteNote(noteId: number): Promise<void> {
   await http.delete(`/notes/${noteId}`)
 }
 
+export async function fetchMyNotes(): Promise<UserNoteListItem[]> {
+  const { data } = await http.get<UserNoteListItem[]>('/notes')
+  return data
+}
+
 export async function fetchStudySummary(documentId: number | string): Promise<StudySummaryOut> {
   const { data } = await http.get<StudySummaryOut>('/study/summary', {
     params: { document_id: documentId },
@@ -184,8 +200,14 @@ export async function reportStudyTime(
   return data
 }
 
+export async function fetchStudyHome(): Promise<StudyHomeOut> {
+  const { data } = await http.get<StudyHomeOut>('/study/home')
+  return data
+}
+
 export async function fetchStudyLeaderboard(params?: {
   period?: 'today' | 'week' | 'month' | 'all'
+  metric?: 'time' | 'streak' | 'documents' | 'quiz'
   limit?: number
 }): Promise<StudyLeaderboardOut> {
   const { data } = await http.get<StudyLeaderboardOut>('/study/leaderboard', { params })
@@ -200,11 +222,31 @@ export async function fetchQaSuggestions(): Promise<QaSuggestionsOut> {
 export async function fetchHighlights(params: {
   type?: string
   chapter?: string
+  mark_status?: HighlightMarkStatus
   limit?: number
   offset?: number
 }): Promise<HighlightsResponse> {
   const { data } = await http.get<HighlightsResponse>('/highlights', { params })
   return data
+}
+
+export async function fetchHighlightMarks(): Promise<HighlightMarkOut[]> {
+  const { data } = await http.get<HighlightMarkOut[]>('/highlights/marks')
+  return data
+}
+
+export async function setHighlightMark(
+  highlightId: number,
+  status: HighlightMarkStatus,
+): Promise<HighlightMarkOut> {
+  const { data } = await http.put<HighlightMarkOut>(`/highlights/${highlightId}/mark`, {
+    status,
+  })
+  return data
+}
+
+export async function clearHighlightMark(highlightId: number): Promise<void> {
+  await http.delete(`/highlights/${highlightId}/mark`)
 }
 
 export async function fetchMeta(): Promise<MetaResponse> {
@@ -237,6 +279,63 @@ export async function updateAdminUser(
 ): Promise<AdminUserOut> {
   const { data } = await http.patch<AdminUserOut>(`/admin/users/${userId}`, payload)
   return data
+}
+
+export async function fetchQuizSection(sectionId: number): Promise<QuizSectionOut> {
+  const { data } = await http.get<QuizSectionOut>(`/quiz/section/${sectionId}`)
+  return data
+}
+
+export async function submitQuizAnswer(payload: {
+  section_id: number
+  number: number
+  selected: string
+}): Promise<QuizAnswerOut> {
+  const { data } = await http.post<QuizAnswerOut>('/quiz/answer', payload)
+  return data
+}
+
+export async function fetchWrongBook(): Promise<WrongBookOut> {
+  const { data } = await http.get<WrongBookOut>('/quiz/wrong-book')
+  return data
+}
+
+export async function removeWrongQuestion(questionUid: string): Promise<void> {
+  await http.delete(`/quiz/wrong-book/${questionUid}`)
+}
+
+export async function startMockExam(payload: {
+  count: number
+  chapter_code?: string
+}): Promise<MockStartOut> {
+  const { data } = await http.post<MockStartOut>('/quiz/mock/start', payload)
+  return data
+}
+
+export async function submitMockExam(payload: {
+  answers: Array<{ section_id: number; number: number; selected: string | null }>
+  duration_seconds: number
+}): Promise<MockSubmitOut> {
+  const { data } = await http.post<MockSubmitOut>('/quiz/mock/submit', payload)
+  return data
+}
+
+export async function fetchCases(): Promise<CaseItem[]> {
+  const { data } = await http.get<CaseItem[]>('/cases')
+  return data
+}
+
+export async function fetchCaseChecks(): Promise<CaseCheck[]> {
+  const { data } = await http.get<CaseCheck[]>('/cases/checks')
+  return data
+}
+
+export async function setCaseCheck(
+  caseUid: string,
+  pointIndex: number,
+  checked: boolean,
+): Promise<void> {
+  await http.put(`/cases/${caseUid}/checks`, { point_index: pointIndex, checked })
 }
 
 export async function fetchAdminAiUsage(

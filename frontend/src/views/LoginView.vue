@@ -149,6 +149,8 @@ async function submitReset() {
         </button>
       </div>
 
+      <router-link to="/" class="login-guest-link">先逛逛知识地图 →</router-link>
+
       <form v-if="tab === 'login'" class="login-form" @submit.prevent="submitLogin">
         <label class="field-label" for="login-username">用户名</label>
         <el-input

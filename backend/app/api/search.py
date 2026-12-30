@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
+from app.core.config import settings
 from app.db.models import Chapter, User
 from app.schemas.knowledge import SearchResponse, SearchResult
 from app.services.embedding import EmbeddingError
@@ -43,7 +44,13 @@ def search(
         keyword = keyword_search(db, query, chapter_id, limit=limit * 3)
     if mode in ("semantic", "hybrid"):
         try:
-            semantic = semantic_search(db, query, chapter_id, limit=limit * 3)
+            semantic = semantic_search(
+                db,
+                query,
+                chapter_id,
+                limit=limit * 3,
+                min_score=settings.semantic_min_score,
+            )
         except EmbeddingError as exc:
             if mode == "semantic":
                 raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -60,13 +67,13 @@ def search(
             scored = keyword or semantic
 
     hydrated = hydrate(db, scored)
-    results: list[SearchResult] = []
+    deduped: list[SearchResult] = []
     seen_sections: set[int] = set()
     for item in hydrated:
         if item.section_id in seen_sections:
             continue
         seen_sections.add(item.section_id)
-        results.append(
+        deduped.append(
             SearchResult(
                 chunk_id=item.chunk_id,
                 section_id=item.section_id,
@@ -79,7 +86,12 @@ def search(
                 score=round(item.score, 6),
             )
         )
-        if len(results) >= limit:
-            break
-
-    return SearchResponse(query=query, mode=mode, total=len(results), results=results)
+    # total 是实际展示条数；truncated 表示候选小节超过本次展示上限
+    results = deduped[:limit]
+    return SearchResponse(
+        query=query,
+        mode=mode,
+        total=len(results),
+        truncated=len(deduped) > limit,
+        results=results,
+    )

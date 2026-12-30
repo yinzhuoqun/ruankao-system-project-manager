@@ -34,6 +34,8 @@ class Settings(BaseSettings):
 
     rag_top_k: int = 6
     rag_max_context_chars: int = 700
+    # 搜索页语义召回的最低余弦相似度：低于该值的向量命中视为不相关
+    semantic_min_score: float = 0.48
 
     # 注册限流：0 表示不限制
     register_daily_limit: int = 50        # 每天全站注册名额

@@ -177,6 +177,30 @@ class Highlight(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
+class UserHighlightMark(Base):
+    """速记点掌握状态：按账号记录已掌握 / 不熟，用于背诵模式。"""
+
+    __tablename__ = "user_highlight_marks"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "highlight_id", name="uq_user_highlight_marks_user_highlight"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    highlight_id: Mapped[int] = mapped_column(
+        ForeignKey("highlights.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # known：已掌握；unclear：不熟
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class UserNote(Base):
     """用户笔记：按账号记录文档中选中文字的颜色标注与笔记内容。"""
 
@@ -259,6 +283,52 @@ class UserDocumentProgress(Base):
     section_ratio: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     # 整篇文档的相对滚动进度（0~1）
     document_ratio: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class UserQuizAnswer(Base):
+    """练习答题记录：每用户每题仅保留最近一次作答，用于错题本与练习进度恢复。"""
+
+    __tablename__ = "user_quiz_answers"
+    __table_args__ = (
+        UniqueConstraint("user_id", "question_uid", name="uq_user_quiz_answers_user_question"),
+        Index("ix_user_quiz_answers_user_correct", "user_id", "is_correct"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # 题目标识：文档 + 题号 + 题干哈希，内容变动后旧记录自动失效
+    question_uid: Mapped[str] = mapped_column(String(40), nullable=False)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    selected: Mapped[str] = mapped_column(String(8), nullable=False)
+    is_correct: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    answered_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class UserCaseCheck(Base):
+    """案例要点自评：按账号记录已覆盖的答题要点。"""
+
+    __tablename__ = "user_case_checks"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "case_uid", "point_index", name="uq_user_case_checks_user_case_point"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    case_uid: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
+    point_index: Mapped[int] = mapped_column(Integer, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )

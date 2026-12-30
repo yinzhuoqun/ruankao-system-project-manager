@@ -4,12 +4,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import (
     admin,
     auth,
+    cases,
     chapters,
     documents,
     highlights,
     meta,
     notes,
     qa,
+    quiz,
     search,
     study,
 )
@@ -38,6 +40,8 @@ app.include_router(search.router, prefix="/api")
 app.include_router(highlights.router, prefix="/api")
 app.include_router(notes.router, prefix="/api")
 app.include_router(study.router, prefix="/api")
+app.include_router(quiz.router, prefix="/api")
+app.include_router(cases.router, prefix="/api")
 app.include_router(qa.router, prefix="/api")
 app.include_router(meta.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")

@@ -35,6 +35,8 @@ export interface ChapterCard {
   section_count: number
   document_id?: number | null
   document_title?: string | null
+  progress_ratio: number
+  completed: boolean
 }
 
 export interface PartGroup {
@@ -84,6 +86,13 @@ export interface HighlightOut {
   document_title?: string | null
 }
 
+export type HighlightMarkStatus = 'known' | 'unclear'
+
+export interface HighlightMarkOut {
+  highlight_id: number
+  status: HighlightMarkStatus
+}
+
 export interface DocumentProgressOut {
   document_id: number
   section_id: number | null
@@ -123,6 +132,7 @@ export interface SearchResponse {
   query: string
   mode: string
   total: number
+  truncated: boolean
   results: SearchResult[]
 }
 
@@ -157,11 +167,40 @@ export interface UserNoteCreatePayload {
   category: NoteCategory
 }
 
+export interface UserNoteListItem extends UserNoteOut {
+  document_title: string
+  day: number | null
+  chapter_code: string | null
+  chapter_title: string | null
+  section_title: string | null
+}
+
 export interface StudySummaryOut {
   today_seconds: number
   document_today_seconds: number
   document_seconds: number
   total_seconds: number
+}
+
+export interface StudyHomeDocument {
+  document_id: number
+  title: string
+  day: number | null
+  chapter_code: string | null
+  chapter_title: string | null
+  section_id: number | null
+  document_ratio: number
+  updated_at: string | null
+}
+
+export interface StudyHomeOut {
+  continue_document: StudyHomeDocument | null
+  learning_document_count: number
+  started_document_count: number
+  completed_document_count: number
+  today_seconds: number
+  total_seconds: number
+  streak_days: number
 }
 
 export interface StudyLeaderboardItem {
@@ -173,11 +212,17 @@ export interface StudyLeaderboardItem {
   study_days: number
   document_count: number
   note_count: number
+  streak_days: number
+  completed_document_count: number
+  quiz_answered: number
+  quiz_correct: number
+  quiz_accuracy: number
   is_me: boolean
 }
 
 export interface StudyLeaderboardOut {
   period: 'today' | 'week' | 'month' | 'all'
+  metric: 'time' | 'streak' | 'documents' | 'quiz'
   participant_count: number
   items: StudyLeaderboardItem[]
   my_seconds: number
@@ -186,6 +231,10 @@ export interface StudyLeaderboardOut {
   my_document_count: number
   my_streak_days: number
   my_note_count: number
+  my_completed_document_count: number
+  my_quiz_answered: number
+  my_quiz_correct: number
+  my_quiz_accuracy: number
   my_goal: string
 }
 
@@ -265,4 +314,113 @@ export interface AiUsageLogOut {
   model: string | null
   detail: string
   created_at: string
+}
+
+export interface QuizOption {
+  key: string
+  text: string
+}
+
+export interface QuizQuestion {
+  uid: string
+  section_id: number | null
+  number: number
+  stem: string
+  options: QuizOption[]
+  answer: string
+  analysis: string
+  my_answer: string | null
+  my_correct: boolean | null
+}
+
+export interface QuizSectionOut {
+  section_id: number
+  document_id: number
+  document_title: string
+  title: string
+  questions: QuizQuestion[]
+}
+
+export interface QuizAnswerOut {
+  uid: string
+  correct: boolean
+  answer: string
+  analysis: string
+  my_answer: string
+  my_correct: boolean
+}
+
+export interface WrongQuestionGroup {
+  document_id: number
+  document_title: string
+  day: number | null
+  chapter_code: string | null
+  chapter_title: string | null
+  questions: QuizQuestion[]
+}
+
+export interface WrongBookOut {
+  total: number
+  groups: WrongQuestionGroup[]
+}
+
+export interface MockQuestion {
+  uid: string
+  section_id: number
+  number: number
+  stem: string
+  options: QuizOption[]
+  document_title: string
+  chapter_code: string | null
+  chapter_title: string | null
+}
+
+export interface MockStartOut {
+  questions: MockQuestion[]
+  duration_seconds: number
+}
+
+export interface MockResultQuestion extends MockQuestion {
+  answer: string
+  analysis: string
+  selected: string | null
+  correct: boolean
+}
+
+export interface MockSubmitOut {
+  total: number
+  correct_count: number
+  score: number
+  duration_seconds: number
+  questions: MockResultQuestion[]
+}
+
+export interface CaseQuestion {
+  number: number
+  text: string
+}
+
+export interface CasePoint {
+  index: number
+  question_number: number
+  text: string
+}
+
+export interface CaseItem {
+  uid: string
+  section_id: number
+  document_id: number
+  document_title: string
+  day: number | null
+  chapter_code: string | null
+  chapter_title: string | null
+  title: string
+  background: string
+  questions: CaseQuestion[]
+  points: CasePoint[]
+}
+
+export interface CaseCheck {
+  case_uid: string
+  point_index: number
 }

@@ -16,6 +16,7 @@ import {
 } from '@/api'
 import { apiErrorMessage } from '@/api/http'
 import MarkdownView from '@/components/MarkdownView.vue'
+import QuizPanel from '@/components/QuizPanel.vue'
 import type {
   DocumentDetail,
   DocumentProgressIn,
@@ -43,6 +44,88 @@ const touchMode = ref(false)
 const selectionNoteBtn = ref({ visible: false, x: 0, y: 0 })
 
 const HIGHLIGHT_TYPES = ['口诀', '考点', '易错', '辨析', '公式']
+
+/* ---------- 阅读体验：字号 / 行距 / 专注模式 ---------- */
+
+const FONT_SIZES = [14, 15, 15.5, 16.5, 18]
+const LINE_HEIGHTS = [1.6, 1.85, 2.1]
+const fontSize = ref(15.5)
+const lineHeight = ref(1.85)
+const focusMode = ref(false)
+
+function loadReadingPrefs() {
+  try {
+    const raw = localStorage.getItem('rk_reading_prefs')
+    if (raw) {
+      const prefs = JSON.parse(raw)
+      if (FONT_SIZES.includes(Number(prefs.fontSize))) fontSize.value = Number(prefs.fontSize)
+      if (LINE_HEIGHTS.includes(Number(prefs.lineHeight))) {
+        lineHeight.value = Number(prefs.lineHeight)
+      }
+    }
+    focusMode.value = localStorage.getItem('rk_focus_mode') === '1'
+  } catch {
+    // 忽略本地配置读取异常
+  }
+}
+
+function saveReadingPrefs() {
+  try {
+    localStorage.setItem(
+      'rk_reading_prefs',
+      JSON.stringify({ fontSize: fontSize.value, lineHeight: lineHeight.value }),
+    )
+  } catch {
+    // 忽略本地配置写入异常
+  }
+}
+
+function resetReadingPrefs() {
+  fontSize.value = 15.5
+  lineHeight.value = 1.85
+}
+
+function toggleFocusMode() {
+  focusMode.value = !focusMode.value
+  try {
+    localStorage.setItem('rk_focus_mode', focusMode.value ? '1' : '0')
+  } catch {
+    // 忽略本地配置写入异常
+  }
+}
+
+watch([fontSize, lineHeight], saveReadingPrefs)
+
+loadReadingPrefs()
+
+// 预计阅读时间：按每分钟约 400 字估算
+const readingMinutes = computed(() => {
+  if (!detail.value) return 0
+  const text = [
+    detail.value.intro_md || '',
+    ...detail.value.sections.map((sec) => sec.content_md || ''),
+  ].join('')
+  const chars = text.replace(/\s+/g, '').length
+  return chars ? Math.max(1, Math.round(chars / 400)) : 0
+})
+
+// 含【答案】的小节视为练习小节，默认渲染为在线答题
+const rawQuizSections = ref<Set<number>>(new Set())
+
+function isQuizSection(sec: { content_md: string }) {
+  return (sec.content_md.match(/【答案】/g) || []).length >= 3
+}
+
+function showQuizRaw(sectionId: number) {
+  return rawQuizSections.value.has(sectionId)
+}
+
+function toggleQuizRaw(sectionId: number) {
+  const next = new Set(rawQuizSections.value)
+  if (next.has(sectionId)) next.delete(sectionId)
+  else next.add(sectionId)
+  rawQuizSections.value = next
+}
 
 const availableTypes = computed(() => {
   const present = new Set((detail.value?.highlights || []).map((item) => item.type))
@@ -187,6 +270,7 @@ function flushStudyTime(): Promise<void> {
   const docId = studyDocId
   const seconds = studyPending.value
   if (docId == null || seconds <= 0) return Promise.resolve()
+  if (!hasLogin()) return Promise.resolve()
   if (studySession.value < STUDY_MIN_SESSION_SECONDS) return Promise.resolve()
   studyPending.value = 0
   return reportStudyTime(docId, seconds)
@@ -246,6 +330,9 @@ let restoreUserMoved = false
 function hasLogin(): boolean {
   return Boolean(localStorage.getItem('rk_token'))
 }
+
+// 游客可阅读正文与速记，但不加载/保存任何个人数据
+const loggedIn = ref(hasLogin())
 
 function currentProgress(): DocumentProgressIn {
   const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
@@ -642,7 +729,7 @@ function scheduleSelectionNoteButton() {
 }
 
 function updateSelectionNoteButton() {
-  if (!touchMode.value || menuOpen.value) {
+  if (!hasLogin() || !touchMode.value || menuOpen.value) {
     hideSelectionNoteButton()
     return
   }
@@ -704,6 +791,8 @@ async function openNoteMenu(pending: PendingSelection, x: number, y: number) {
 }
 
 function onArticleContextMenu(event: MouseEvent) {
+  // 游客不提供笔记相关操作，保留浏览器原生右键菜单
+  if (!hasLogin()) return
   if (menuOpen.value) {
     // 笔记编辑框已打开时，拦截浏览器原生右键菜单，避免打断输入
     event.preventDefault()
@@ -1004,11 +1093,17 @@ async function load() {
   activeNoteCategory.value = '全部'
   activeSectionId.value = null
   sideTab.value = 'highlights'
+  rawQuizSections.value = new Set()
   try {
     const [docResult, notesResult, studyResult, progressResult] = await Promise.allSettled([
       fetchDocument(String(route.params.id)),
-      fetchDocumentNotes(String(route.params.id)),
-      fetchStudySummary(String(route.params.id)),
+      // 游客不加载笔记与学习统计
+      loggedIn.value
+        ? fetchDocumentNotes(String(route.params.id))
+        : Promise.resolve<UserNoteOut[]>([]),
+      loggedIn.value
+        ? fetchStudySummary(String(route.params.id))
+        : Promise.resolve<StudySummaryOut | null>(null),
       // 未登录用户不读取也不保存阅读进度
       hasLogin()
         ? fetchDocumentProgress(String(route.params.id))
@@ -1135,7 +1230,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="doc-page">
+  <div class="doc-page" :class="{ 'focus-mode': focusMode }">
     <el-skeleton v-if="loading" :rows="12" animated class="page-loading doc-loading" />
 
     <template v-else-if="detail">
@@ -1188,6 +1283,7 @@ onBeforeUnmount(() => {
               @click.prevent="scrollToSection(sec.id)"
             >
               {{ sec.title }}
+              <span v-if="isQuizSection(sec)" class="outline-quiz-tag">练习</span>
             </a>
           </nav>
         </div>
@@ -1196,6 +1292,7 @@ onBeforeUnmount(() => {
       <article
         ref="articleRef"
         class="doc-article"
+        :style="{ '--doc-font-size': `${fontSize}px`, '--doc-line-height': String(lineHeight) }"
         @contextmenu="onArticleContextMenu"
         @click="onArticleClick"
       >
@@ -1223,10 +1320,65 @@ onBeforeUnmount(() => {
             <span class="meta-text">{{ detail.sections.length }} 个小节</span>
             <span class="meta-text">{{ detail.highlights.length }} 条速记</span>
             <span v-if="notes.length" class="meta-text">{{ notes.length }} 条笔记</span>
+            <span v-if="readingMinutes" class="meta-text">约 {{ readingMinutes }} 分钟读完</span>
+            <div class="doc-tools">
+              <el-popover trigger="click" placement="bottom-end" :width="270">
+                <template #reference>
+                  <button type="button" class="doc-tool-btn">
+                    <el-icon><Setting /></el-icon>
+                    阅读设置
+                  </button>
+                </template>
+                <div class="reading-prefs">
+                  <div class="reading-row">
+                    <span class="reading-label">正文字号</span>
+                    <div class="reading-options">
+                      <button
+                        v-for="size in FONT_SIZES"
+                        :key="size"
+                        type="button"
+                        class="reading-option"
+                        :class="{ active: fontSize === size }"
+                        @click="fontSize = size"
+                      >
+                        {{ size }}
+                      </button>
+                    </div>
+                  </div>
+                  <div class="reading-row">
+                    <span class="reading-label">行距</span>
+                    <div class="reading-options">
+                      <button
+                        v-for="(lh, index) in LINE_HEIGHTS"
+                        :key="lh"
+                        type="button"
+                        class="reading-option"
+                        :class="{ active: lineHeight === lh }"
+                        @click="lineHeight = lh"
+                      >
+                        {{ index === 0 ? '紧凑' : index === 1 ? '标准' : '宽松' }}
+                      </button>
+                    </div>
+                  </div>
+                  <div class="reading-reset">
+                    <el-button text size="small" @click="resetReadingPrefs">恢复默认</el-button>
+                  </div>
+                </div>
+              </el-popover>
+              <button
+                type="button"
+                class="doc-tool-btn doc-tool-focus"
+                :class="{ active: focusMode }"
+                @click="toggleFocusMode"
+              >
+                <el-icon><FullScreen /></el-icon>
+                {{ focusMode ? '退出专注' : '专注模式' }}
+              </button>
+            </div>
           </div>
         </header>
 
-        <div class="study-bar">
+        <div v-if="loggedIn" class="study-bar">
           <span class="study-bar-item">
             <span class="study-bar-label">本次学习</span>
             <strong>{{ formatStudyClock(studySession) }}</strong>
@@ -1250,12 +1402,45 @@ onBeforeUnmount(() => {
           :id="`sec-${sec.id}`"
           :key="sec.id"
           class="doc-section"
-          :data-note-scope="String(sec.id)"
+          :data-note-scope="isQuizSection(sec) && !showQuizRaw(sec.id) ? undefined : String(sec.id)"
         >
           <component :is="`h${Math.min(Math.max(sec.level, 2), 4)}`" class="section-heading">
             {{ sec.title }}
           </component>
-          <MarkdownView v-if="sec.content_md && sec.content_md.trim()" :source="sec.content_md" />
+          <template v-if="isQuizSection(sec) && !loggedIn">
+            <div class="quiz-toolbar">
+              <span class="quiz-toolbar-hint">游客模式：登录后可在线作答，自动判分并收录错题</span>
+              <router-link
+                class="quiz-raw-toggle"
+                :to="{ path: '/login', query: { redirect: route.fullPath } }"
+              >
+                去登录
+              </router-link>
+            </div>
+            <MarkdownView :source="sec.content_md" />
+          </template>
+          <template v-else-if="isQuizSection(sec) && !showQuizRaw(sec.id)">
+            <div class="quiz-toolbar">
+              <span class="quiz-toolbar-hint">在线作答 · 提交后立即判分，答错自动收入错题本</span>
+              <button type="button" class="quiz-raw-toggle" @click="toggleQuizRaw(sec.id)">
+                查看原文
+              </button>
+            </div>
+            <QuizPanel :section-id="sec.id" />
+          </template>
+          <template v-else-if="isQuizSection(sec)">
+            <div class="quiz-toolbar">
+              <span class="quiz-toolbar-hint">原文模式</span>
+              <button type="button" class="quiz-raw-toggle" @click="toggleQuizRaw(sec.id)">
+                返回练习
+              </button>
+            </div>
+            <MarkdownView :source="sec.content_md" />
+          </template>
+          <MarkdownView
+            v-else-if="sec.content_md && sec.content_md.trim()"
+            :source="sec.content_md"
+          />
         </section>
 
         <nav class="doc-pager">
@@ -1341,7 +1526,16 @@ onBeforeUnmount(() => {
 
           <template v-else>
             <div v-if="!notes.length" class="note-hint">
-              <template v-if="touchMode">
+              <template v-if="!loggedIn">
+                登录后可给正文添加颜色标记与笔记。
+                <router-link
+                  class="note-hint-link"
+                  :to="{ path: '/login', query: { redirect: route.fullPath } }"
+                >
+                  去登录
+                </router-link>
+              </template>
+              <template v-else-if="touchMode">
                 选中正文文字后点击「记笔记」，即可标记颜色并添加笔记
               </template>
               <template v-else>选中正文文字后右击，可标记颜色并添加笔记</template>

@@ -39,6 +39,10 @@ const errorMessage = ref('')
 const meta = ref<MetaResponse | null>(null)
 const messageListRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLTextAreaElement | null>(null)
+// 正文引用编号点击后，短暂高亮对应的引用卡片
+const flashCitation = ref('')
+let flashTimer: number | undefined
+let abortController: AbortController | null = null
 
 const DEFAULT_QA_SUGGESTIONS = [
   '项目章程包含哪些主要内容？',
@@ -142,6 +146,49 @@ function openCitation(citation: Citation) {
   router.push(`/documents/${citation.document_id}#sec-${citation.section_id}`)
 }
 
+function onAnswerClick(event: MouseEvent, msg: ChatMessage) {
+  const target = event.target as HTMLElement | null
+  const ref = target?.closest<HTMLElement>('.citation-ref')
+  if (!ref) return
+  const index = Number(ref.dataset.citation || 0)
+  if (!index) return
+  const body = ref.closest('.msg-body')
+  const card = body?.querySelector<HTMLElement>(`.citation-card[data-citation-index="${index}"]`)
+  if (!card) return
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  flashCitation.value = `${msg.id}-${index}`
+  window.clearTimeout(flashTimer)
+  flashTimer = window.setTimeout(() => {
+    flashCitation.value = ''
+  }, 1600)
+}
+
+async function copyAnswer(msg: ChatMessage) {
+  const text = msg.content.trim()
+  if (!text) return
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      textarea.remove()
+    }
+    ElMessage.success('已复制回答')
+  } catch {
+    ElMessage.error('复制失败，请手动选择文本复制')
+  }
+}
+
+function stopGenerating() {
+  abortController?.abort()
+}
+
 function handleSseBlock(block: string, assistant: ChatMessage) {
   let event = 'message'
   let dataText = ''
@@ -189,6 +236,7 @@ async function send() {
   scrollToBottom(true)
 
   const token = localStorage.getItem('rk_token') || ''
+  abortController = new AbortController()
   try {
     const res = await fetch('/api/qa/stream', {
       method: 'POST',
@@ -201,6 +249,7 @@ async function send() {
         conversation_id: activeId.value,
         chapter_code: chapterCode.value || null,
       }),
+      signal: abortController.signal,
     })
     if (res.status === 401) {
       localStorage.removeItem('rk_token')
@@ -236,8 +285,12 @@ async function send() {
     }
     if (buffer.trim()) handleSseBlock(buffer, assistant)
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '发送失败'
+    const aborted = error instanceof Error && error.name === 'AbortError'
+    if (!aborted) {
+      errorMessage.value = error instanceof Error ? error.message : '发送失败'
+    }
   } finally {
+    abortController = null
     assistant.streaming = false
     const index = messages.value.findIndex((item) => item.id === -1)
     if (index >= 0 && !messages.value[index].content) {
@@ -250,6 +303,9 @@ async function send() {
 }
 
 onMounted(async () => {
+  // 从搜索页「直接问 AI」跳转过来时预填问题
+  const preset = typeof route.query.q === 'string' ? route.query.q.trim() : ''
+  if (preset) question.value = preset
   void loadSuggestions()
   try {
     const [chapterRes, metaRes] = await Promise.all([fetchChapters(), fetchMeta()])
@@ -297,7 +353,7 @@ onMounted(async () => {
       <header class="qa-header">
         <div class="qa-header-text">
           <h2>AI 知识库问答</h2>
-          <p>基于 24 章学习内容、参考资料与对比笔记检索作答，回答附带引用来源</p>
+          <p>基于 24 章学习内容与参考资料检索作答，回答仅供参考，请以教材原文为准</p>
         </div>
         <el-select v-model="chapterCode" class="scope-select" placeholder="检索范围">
           <el-option
@@ -323,7 +379,7 @@ onMounted(async () => {
         <div v-if="!messages.length" class="chat-empty">
           <div class="empty-mark">AI</div>
           <h3>向知识库提问</h3>
-          <p>回答只依据知识库资料，并标注引用编号，可点击来源跳回原文</p>
+          <p>回答只依据知识库资料，点击回答中的 [编号] 可定位来源，点击来源卡片可跳回原文</p>
           <div v-if="suggestions.length" class="suggestion-list">
             <button
               v-for="item in suggestions"
@@ -344,9 +400,13 @@ onMounted(async () => {
           <div class="msg-body">
             <div v-if="msg.role === 'user'" class="msg-bubble user-bubble">{{ msg.content }}</div>
             <template v-else>
-              <div class="msg-bubble assistant-bubble">
+              <div class="msg-bubble assistant-bubble" @click="onAnswerClick($event, msg)">
                 <div v-if="!msg.content && msg.streaming" class="thinking">正在检索知识库…</div>
-                <MarkdownView v-else :source="msg.content" />
+                <MarkdownView
+                  v-else
+                  :source="msg.content"
+                  :citation-count="msg.citations?.length || 0"
+                />
                 <span v-if="msg.streaming && msg.content" class="cursor"></span>
               </div>
               <div v-if="msg.citations && msg.citations.length" class="citation-list">
@@ -354,6 +414,8 @@ onMounted(async () => {
                   v-for="citation in msg.citations"
                   :key="citation.index"
                   class="citation-card"
+                  :class="{ 'citation-flash': flashCitation === `${msg.id}-${citation.index}` }"
+                  :data-citation-index="citation.index"
                   @click="openCitation(citation)"
                 >
                   <span class="citation-index">[{{ citation.index }}]</span>
@@ -361,6 +423,12 @@ onMounted(async () => {
                     <span class="citation-title">{{ citation.breadcrumb }}</span>
                     <span class="citation-snippet">{{ stripMarkdown(citation.snippet) }}</span>
                   </span>
+                </button>
+              </div>
+              <div v-if="!msg.streaming && msg.content" class="msg-actions">
+                <button type="button" class="msg-action" @click="copyAnswer(msg)">
+                  <el-icon><CopyDocument /></el-icon>
+                  复制
                 </button>
               </div>
             </template>
@@ -387,8 +455,17 @@ onMounted(async () => {
           @keydown.enter.exact.prevent="send"
         ></textarea>
         <el-button
+          v-if="sending"
+          type="danger"
+          plain
+          class="composer-send"
+          @click="stopGenerating"
+        >
+          停止生成
+        </el-button>
+        <el-button
+          v-else
           type="primary"
-          :loading="sending"
           :disabled="!question.trim()"
           class="composer-send"
           @click="send"

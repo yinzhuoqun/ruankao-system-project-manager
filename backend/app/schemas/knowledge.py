@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -15,6 +16,9 @@ class ChapterCard(BaseModel):
     # 章节首篇学习内容文档，知识地图可直接一步进入内容页
     document_id: int | None = None
     document_title: str | None = None
+    # 当前用户在本章学习内容上的平均阅读进度（0~1）以及是否全部读完
+    progress_ratio: float = 0.0
+    completed: bool = False
 
 
 class PartGroup(BaseModel):
@@ -64,6 +68,15 @@ class HighlightOut(BaseModel):
     document_title: str | None = None
 
 
+class HighlightMarkIn(BaseModel):
+    status: Literal["known", "unclear"]
+
+
+class HighlightMarkOut(BaseModel):
+    highlight_id: int
+    status: str
+
+
 class DocumentProgressIn(BaseModel):
     section_id: int | None = None
     section_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -104,6 +117,8 @@ class SearchResponse(BaseModel):
     query: str
     mode: str
     total: int
+    # 候选结果超过展示上限（total 为实际展示条数）
+    truncated: bool = False
     results: list[SearchResult]
 
 
