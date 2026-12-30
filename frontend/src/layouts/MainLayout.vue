@@ -10,6 +10,8 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
+const isDocPage = computed(() => route.path.startsWith('/documents/'))
+
 const activeNav = computed(() => {
   if (route.path.startsWith('/search')) return 'search'
   if (route.path.startsWith('/qa')) return 'qa'
@@ -35,7 +37,7 @@ onMounted(() => {
 <template>
   <div class="app-shell">
     <header class="topbar">
-      <div class="topbar-inner">
+      <div class="topbar-inner" :class="{ 'topbar-inner--wide': isDocPage }">
         <router-link to="/" class="brand">
           <span class="brand-mark">高项</span>
           <span class="brand-text">软考高项知识库</span>
@@ -84,7 +86,7 @@ onMounted(() => {
         </div>
       </div>
     </header>
-    <main class="page-main">
+    <main class="page-main" :class="{ 'page-main--doc': isDocPage }">
       <router-view />
     </main>
     <BackToTop />

@@ -261,6 +261,15 @@ button {
   padding: 28px 24px 64px;
 }
 
+/* 文档阅读页：加宽内容区，提升 PC 端阅读体验 */
+.page-main--doc {
+  max-width: 1480px;
+}
+
+.topbar-inner--wide {
+  max-width: 1480px;
+}
+
 .page-loading {
   padding: 24px 0;
 }

@@ -84,6 +84,20 @@ export interface HighlightOut {
   document_title?: string | null
 }
 
+export interface DocumentProgressOut {
+  document_id: number
+  section_id: number | null
+  section_ratio: number
+  document_ratio: number
+  updated_at: string | null
+}
+
+export interface DocumentProgressIn {
+  section_id: number | null
+  section_ratio: number
+  document_ratio: number
+}
+
 export interface DocumentDetail {
   document: DocumentSummary
   intro_md: string | null

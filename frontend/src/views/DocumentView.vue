@@ -8,14 +8,18 @@ import {
   deleteNote,
   fetchDocument,
   fetchDocumentNotes,
+  fetchDocumentProgress,
   fetchStudySummary,
   reportStudyTime,
+  saveDocumentProgress,
   updateNote,
 } from '@/api'
 import { apiErrorMessage } from '@/api/http'
 import MarkdownView from '@/components/MarkdownView.vue'
 import type {
   DocumentDetail,
+  DocumentProgressIn,
+  DocumentProgressOut,
   NoteCategory,
   NoteColor,
   StudySummaryOut,
@@ -223,6 +227,130 @@ function onStudyVisibilityChange() {
   } else {
     markStudyActivity()
   }
+}
+
+/* ---------- 阅读进度（按用户记录，下次打开恢复上次位置） ---------- */
+
+// 视口阅读线距顶部距离，略低于吸顶导航
+const READING_LINE_PX = 96
+const PROGRESS_SAVE_DELAY = 800
+
+let progressDocId: number | null = null
+let progressEnabled = false
+let progressSaving = false
+let progressTimer: number | undefined
+let restoreTimers: number[] = []
+let restorePending = false
+let restoreUserMoved = false
+
+function hasLogin(): boolean {
+  return Boolean(localStorage.getItem('rk_token'))
+}
+
+function currentProgress(): DocumentProgressIn {
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  const documentRatio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0
+  const sections = Array.from(document.querySelectorAll<HTMLElement>('.doc-section'))
+  let target: HTMLElement | null = null
+  for (const section of sections) {
+    if (section.getBoundingClientRect().top <= READING_LINE_PX) target = section
+    else break
+  }
+  if (!target) {
+    return { section_id: null, section_ratio: 0, document_ratio: documentRatio }
+  }
+  const id = Number(target.id.replace('sec-', ''))
+  const height = target.offsetHeight || 1
+  const offset = READING_LINE_PX - target.getBoundingClientRect().top
+  const sectionRatio = Math.min(1, Math.max(0, offset / height))
+  return {
+    section_id: Number.isNaN(id) ? null : id,
+    section_ratio: Math.round(sectionRatio * 10000) / 10000,
+    document_ratio: Math.round(documentRatio * 10000) / 10000,
+  }
+}
+
+async function flushProgress() {
+  window.clearTimeout(progressTimer)
+  const docId = progressDocId
+  if (!progressEnabled || docId == null || progressSaving || !hasLogin()) return
+  const payload = currentProgress()
+  progressSaving = true
+  try {
+    await saveDocumentProgress(docId, payload)
+  } catch {
+    // 保存失败不打断阅读，下次滚动会再次尝试
+  } finally {
+    progressSaving = false
+  }
+}
+
+function scheduleProgressSave() {
+  if (!progressEnabled || progressDocId == null || !hasLogin()) return
+  window.clearTimeout(progressTimer)
+  progressTimer = window.setTimeout(() => {
+    void flushProgress()
+  }, PROGRESS_SAVE_DELAY)
+}
+
+function flushProgressOnUnload() {
+  const docId = progressDocId
+  if (!progressEnabled || docId == null) return
+  const token = localStorage.getItem('rk_token')
+  if (!token) return
+  const payload = currentProgress()
+  try {
+    void fetch(`/api/documents/${docId}/progress`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => undefined)
+  } catch {
+    // 忽略页面关闭时的保存失败
+  }
+}
+
+function applySavedProgress(saved: DocumentProgressOut): boolean {
+  if (!saved || !saved.updated_at) return false
+  if (saved.section_id != null) {
+    const el = document.getElementById(`sec-${saved.section_id}`)
+    if (el) {
+      const absTop = el.getBoundingClientRect().top + window.scrollY
+      const height = el.offsetHeight || 1
+      const target = absTop + saved.section_ratio * height - READING_LINE_PX
+      window.scrollTo({ top: Math.max(0, target), behavior: 'auto' })
+      return true
+    }
+  }
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  window.scrollTo({ top: Math.max(0, saved.document_ratio * maxScroll), behavior: 'auto' })
+  return true
+}
+
+function restoreSavedProgress(saved: DocumentProgressOut, docId: number) {
+  if (!applySavedProgress(saved)) return
+  restorePending = true
+  restoreUserMoved = false
+  // 图表等异步内容渲染后页面高度可能变化，用户未主动滚动时再校正位置
+  const reapply = () => {
+    if (progressDocId !== docId || restoreUserMoved) return
+    applySavedProgress(saved)
+  }
+  restoreTimers = [
+    window.setTimeout(reapply, 350),
+    window.setTimeout(() => {
+      reapply()
+      if (progressDocId === docId) restorePending = false
+    }, 900),
+  ]
+}
+
+function cancelRestoreOnUserMove() {
+  if (restorePending) restoreUserMoved = true
 }
 
 const availableNoteCategories = computed(
@@ -855,6 +983,14 @@ async function load() {
   loading.value = true
   // 切换文档前先提交上一篇未上报的学习时长
   await flushStudyTime()
+  // 切换文档前保存上一篇的阅读位置并重置进度状态
+  void flushProgress()
+  window.clearTimeout(progressTimer)
+  for (const timer of restoreTimers) window.clearTimeout(timer)
+  restoreTimers = []
+  restorePending = false
+  progressDocId = null
+  progressEnabled = false
   studyDocId = null
   studyPending.value = 0
   studySession.value = 0
@@ -871,10 +1007,14 @@ async function load() {
   activeSectionId.value = null
   sideTab.value = 'highlights'
   try {
-    const [docResult, notesResult, studyResult] = await Promise.allSettled([
+    const [docResult, notesResult, studyResult, progressResult] = await Promise.allSettled([
       fetchDocument(String(route.params.id)),
       fetchDocumentNotes(String(route.params.id)),
       fetchStudySummary(String(route.params.id)),
+      // 未登录用户不读取也不保存阅读进度
+      hasLogin()
+        ? fetchDocumentProgress(String(route.params.id))
+        : Promise.resolve<DocumentProgressOut | null>(null),
     ])
     if (docResult.status === 'rejected') throw docResult.reason
     detail.value = docResult.value
@@ -887,6 +1027,7 @@ async function load() {
       ElMessage.error(apiErrorMessage(notesResult.reason, '加载笔记失败'))
     }
     studyDocId = docResult.value.document.id
+    progressDocId = docResult.value.document.id
     studySession.value = 0
     studyLastActivityAt = Date.now()
     sideTab.value = notes.value.length ? 'notes' : 'highlights'
@@ -895,6 +1036,13 @@ async function load() {
     setupObserver()
     await scrollToHash(false)
     await refreshNoteMarks()
+    const savedProgress = progressResult.status === 'fulfilled' ? progressResult.value : null
+    // 通过定位链接（#sec-xxx）进入时以链接为准，其余情况恢复上次阅读位置
+    const hasSectionHash = route.hash.startsWith('#sec-')
+    if (savedProgress && !hasSectionHash) {
+      restoreSavedProgress(savedProgress, docResult.value.document.id)
+    }
+    progressEnabled = hasLogin()
     if (sideTab.value === 'notes' && notes.value.length) {
       highlightsAsideRef.value?.scrollTo({ top: 0 })
     }
@@ -946,7 +1094,13 @@ onMounted(() => {
   document.addEventListener('selectionchange', scheduleSelectionNoteButton)
   window.addEventListener('touchend', scheduleSelectionNoteButton, { passive: true })
   window.addEventListener('scroll', scheduleSelectionNoteButton, true)
+  window.addEventListener('scroll', scheduleProgressSave, { passive: true })
   window.addEventListener('pagehide', flushStudyTimeOnUnload)
+  window.addEventListener('pagehide', flushProgressOnUnload)
+  window.addEventListener('wheel', cancelRestoreOnUserMove, { passive: true })
+  window.addEventListener('touchstart', cancelRestoreOnUserMove, { passive: true })
+  window.addEventListener('pointerdown', cancelRestoreOnUserMove, { passive: true })
+  window.addEventListener('keydown', cancelRestoreOnUserMove)
   for (const eventName of STUDY_ACTIVITY_EVENTS) {
     window.addEventListener(eventName, markStudyActivity, { passive: true })
   }
@@ -962,13 +1116,22 @@ onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', scheduleSelectionNoteButton)
   window.removeEventListener('touchend', scheduleSelectionNoteButton)
   window.removeEventListener('scroll', scheduleSelectionNoteButton, true)
+  window.removeEventListener('scroll', scheduleProgressSave)
   window.removeEventListener('pagehide', flushStudyTimeOnUnload)
+  window.removeEventListener('pagehide', flushProgressOnUnload)
+  window.removeEventListener('wheel', cancelRestoreOnUserMove)
+  window.removeEventListener('touchstart', cancelRestoreOnUserMove)
+  window.removeEventListener('pointerdown', cancelRestoreOnUserMove)
+  window.removeEventListener('keydown', cancelRestoreOnUserMove)
   for (const eventName of STUDY_ACTIVITY_EVENTS) {
     window.removeEventListener(eventName, markStudyActivity)
   }
   if (studyTimer) window.clearInterval(studyTimer)
   window.clearTimeout(selectionButtonTimer)
+  for (const timer of restoreTimers) window.clearTimeout(timer)
+  restoreTimers = []
   void flushStudyTime()
+  void flushProgress()
   document.body.classList.remove('drawer-open')
 })
 </script>

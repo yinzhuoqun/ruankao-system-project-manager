@@ -8,6 +8,8 @@ import type {
   ConversationDetail,
   ConversationOut,
   DocumentDetail,
+  DocumentProgressIn,
+  DocumentProgressOut,
   DocumentSummary,
   GoalSuggestionsOut,
   HighlightsResponse,
@@ -118,6 +120,24 @@ export async function searchKnowledge(params: {
   limit?: number
 }): Promise<SearchResponse> {
   const { data } = await http.get<SearchResponse>('/search', { params })
+  return data
+}
+
+export async function fetchDocumentProgress(
+  documentId: number | string,
+): Promise<DocumentProgressOut> {
+  const { data } = await http.get<DocumentProgressOut>(`/documents/${documentId}/progress`)
+  return data
+}
+
+export async function saveDocumentProgress(
+  documentId: number,
+  payload: DocumentProgressIn,
+): Promise<DocumentProgressOut> {
+  const { data } = await http.put<DocumentProgressOut>(
+    `/documents/${documentId}/progress`,
+    payload,
+  )
   return data
 }
 

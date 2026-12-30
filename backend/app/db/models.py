@@ -4,6 +4,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -228,6 +229,36 @@ class StudyLog(Base):
     study_date: Mapped[date] = mapped_column(Date, nullable=False)
     duration_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class UserDocumentProgress(Base):
+    """阅读进度：按用户记录每篇文档上次阅读到的位置，下次打开自动恢复。"""
+
+    __tablename__ = "user_document_progress"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "document_id", name="uq_user_document_progress_user_doc"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # 阅读线所在小节，小节被删除时置空，回退用整篇比例定位
+    section_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sections.id", ondelete="SET NULL"), nullable=True
+    )
+    # 阅读线在小节内的相对位置（0~1）
+    section_ratio: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    # 整篇文档的相对滚动进度（0~1）
+    document_ratio: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )

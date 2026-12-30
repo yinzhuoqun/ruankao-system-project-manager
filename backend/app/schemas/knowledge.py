@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from datetime import datetime
+
+from pydantic import BaseModel, Field
 
 
 class ChapterCard(BaseModel):
@@ -60,6 +62,21 @@ class HighlightOut(BaseModel):
     chapter_id: int | None = None
     breadcrumb: str | None = None
     document_title: str | None = None
+
+
+class DocumentProgressIn(BaseModel):
+    section_id: int | None = None
+    section_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    document_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class DocumentProgressOut(BaseModel):
+    document_id: int
+    section_id: int | None = None
+    section_ratio: float = 0.0
+    document_ratio: float = 0.0
+    # 为空表示该用户还没有保存过这篇文档的阅读进度
+    updated_at: datetime | None = None
 
 
 class DocumentDetail(BaseModel):

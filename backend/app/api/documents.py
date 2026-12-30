@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.db.models import Chapter, Document, Highlight, Section, User
+from app.db.models import Chapter, Document, Highlight, Section, User, UserDocumentProgress
 from app.schemas.knowledge import (
     DocumentDetail,
+    DocumentProgressIn,
+    DocumentProgressOut,
     DocumentSummary,
     HighlightOut,
     SectionOut,
@@ -123,4 +126,85 @@ def get_document(
         ],
         prev_document=prev_summary,
         next_document=next_summary,
+    )
+
+
+@router.get("/{document_id}/progress", response_model=DocumentProgressOut)
+def get_document_progress(
+    document_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DocumentProgressOut:
+    if db.get(Document, document_id) is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    row = db.scalar(
+        select(UserDocumentProgress).where(
+            UserDocumentProgress.user_id == user.id,
+            UserDocumentProgress.document_id == document_id,
+        )
+    )
+    if row is None:
+        return DocumentProgressOut(document_id=document_id)
+    return DocumentProgressOut(
+        document_id=row.document_id,
+        section_id=row.section_id,
+        section_ratio=row.section_ratio,
+        document_ratio=row.document_ratio,
+        updated_at=row.updated_at,
+    )
+
+
+@router.put("/{document_id}/progress", response_model=DocumentProgressOut)
+def save_document_progress(
+    document_id: int,
+    payload: DocumentProgressIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DocumentProgressOut:
+    doc = db.get(Document, document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    section_id = payload.section_id
+    if section_id is not None:
+        section = db.get(Section, section_id)
+        if section is None or section.document_id != doc.id:
+            section_id = None
+    conditions = (
+        UserDocumentProgress.user_id == user.id,
+        UserDocumentProgress.document_id == doc.id,
+    )
+    row = db.scalar(select(UserDocumentProgress).where(*conditions))
+    if row is None:
+        row = UserDocumentProgress(
+            user_id=user.id,
+            document_id=doc.id,
+            section_id=section_id,
+            section_ratio=payload.section_ratio,
+            document_ratio=payload.document_ratio,
+        )
+        db.add(row)
+        try:
+            db.commit()
+        except IntegrityError:
+            # 并发保存时另一请求已创建记录，回退为更新
+            db.rollback()
+            row = db.scalar(select(UserDocumentProgress).where(*conditions))
+            if row is None:
+                raise
+            row.section_id = section_id
+            row.section_ratio = payload.section_ratio
+            row.document_ratio = payload.document_ratio
+            db.commit()
+    else:
+        row.section_id = section_id
+        row.section_ratio = payload.section_ratio
+        row.document_ratio = payload.document_ratio
+        db.commit()
+    db.refresh(row)
+    return DocumentProgressOut(
+        document_id=row.document_id,
+        section_id=row.section_id,
+        section_ratio=row.section_ratio,
+        document_ratio=row.document_ratio,
+        updated_at=row.updated_at,
     )
