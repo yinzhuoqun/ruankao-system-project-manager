@@ -123,13 +123,23 @@ Copy-Item .env.example .env
 
 ### 4. 解析 Markdown 并入库
 
-```powershell
+在 `backend` 目录下执行。首次运行会自动建表、写入 24 章目录、解析 `learning-contents / references / knowledge-comparisons / study-plan` 下全部文档，并计算向量（本地模型首次会下载到 HuggingFace 缓存目录）。
+
+**Windows（PowerShell / cmd）**
+
+```bat
 .venv\Scripts\python.exe scripts\migrate_docs.py
 ```
 
-等价于 `.venv\Scripts\python.exe -m app.etl.ingest`，参数完全一致。首次运行会自动建表。
+**Linux（部署服务器）**
 
-首次运行会自动建表、写入 24 章目录、解析 `learning-contents / references / knowledge-comparisons / study-plan` 下全部文档，并计算向量（本地模型首次会下载到 HuggingFace 缓存目录）。
+```bash
+# 先指定模型缓存目录，否则 fastembed 会去 /tmp/fastembed_cache 找模型并联网失败
+FASTEMBED_CACHE_PATH=/opt/ruankao/models/fastembed \
+  .venv/bin/python scripts/migrate_docs.py
+```
+
+等价于 `python -m app.etl.ingest`，参数完全一致，两平台通用。
 
 常用参数：
 
