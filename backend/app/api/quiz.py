@@ -1,23 +1,29 @@
-"""章节练习在线答题与错题本。"""
+"""章节练习在线答题、错题本与模考。"""
 
+import logging
 import random
+from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import insert, select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy import func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import ensure_ai_enabled, get_current_user, get_db
+from app.core.config import settings
+from app.db.base import SessionLocal
 from app.db.models import (
     Chapter,
     Document,
+    QuizQuestion,
     Section,
     User,
     UserQuizAnswer,
     utcnow,
 )
 from app.schemas.quiz import (
-    MockAnswerIn,
+    MockGenerateIn,
+    MockGenerateOut,
     MockQuestionOut,
     MockResultQuestion,
     MockStartIn,
@@ -32,7 +38,12 @@ from app.schemas.quiz import (
     WrongBookOut,
     WrongQuestionGroup,
 )
+from app.services.llm import LLMError
 from app.services.quiz import ParsedQuestion, parse_questions, question_uid
+from app.services.quiz_bank import bank_count, sync_digest_questions
+from app.services.quiz_gen import generate_quiz_questions
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/quiz", tags=["quiz"])
 
@@ -209,6 +220,8 @@ def get_wrong_book(
         sections_by_doc.setdefault(section.document_id, []).append(section)
 
     groups: list[WrongQuestionGroup] = []
+    group_by_doc: dict[int, WrongQuestionGroup] = {}
+    handled: set[str] = set()
     total = 0
     for doc_id, doc_rows in rows_by_doc.items():
         document = documents.get(doc_id)
@@ -229,21 +242,67 @@ def get_wrong_book(
             if item is None or row.question_uid in seen:
                 continue
             seen.add(row.question_uid)
+            handled.add(row.question_uid)
             matched.append(item)
         if not matched:
             continue
         chapter = chapters.get(document.chapter_id) if document.chapter_id is not None else None
-        groups.append(
-            WrongQuestionGroup(
-                document_id=doc_id,
-                document_title=document.title,
-                day=document.day,
-                chapter_code=chapter.code if chapter else None,
-                chapter_title=chapter.title if chapter else None,
-                questions=matched,
-            )
+        group = WrongQuestionGroup(
+            document_id=doc_id,
+            document_title=document.title,
+            day=document.day,
+            chapter_code=chapter.code if chapter else None,
+            chapter_title=chapter.title if chapter else None,
+            questions=matched,
         )
+        groups.append(group)
+        group_by_doc[doc_id] = group
         total += len(matched)
+
+    # AI 扩充题不在教材练习解析结果中，从题库补充
+    remaining = [row for row in rows if row.question_uid not in handled]
+    if remaining:
+        bank_rows = db.scalars(
+            select(QuizQuestion).where(
+                QuizQuestion.uid.in_([row.question_uid for row in remaining])
+            )
+        ).all()
+        for bank_row in bank_rows:
+            document = documents.get(bank_row.document_id)
+            if document is None:
+                continue
+            group = group_by_doc.get(bank_row.document_id)
+            if group is None:
+                chapter = (
+                    chapters.get(document.chapter_id)
+                    if document.chapter_id is not None
+                    else None
+                )
+                group = WrongQuestionGroup(
+                    document_id=document.id,
+                    document_title=document.title,
+                    day=document.day,
+                    chapter_code=chapter.code if chapter else None,
+                    chapter_title=chapter.title if chapter else None,
+                    questions=[],
+                )
+                groups.append(group)
+                group_by_doc[document.id] = group
+            group.questions.append(
+                QuizQuestionOut(
+                    uid=bank_row.uid,
+                    section_id=bank_row.section_id,
+                    number=bank_row.number or 0,
+                    stem=bank_row.stem,
+                    options=[
+                        QuizOptionOut(key=key, text=text)
+                        for key, text in sorted((bank_row.options or {}).items())
+                    ],
+                    answer=bank_row.answer,
+                    analysis=bank_row.analysis,
+                )
+            )
+            total += 1
     return WrongBookOut(total=total, groups=groups)
 
 
@@ -266,65 +325,139 @@ def remove_wrong_question(
     return {"ok": True}
 
 
-def _collect_question_pool(
-    db: Session, chapter_id: int | None
-) -> list[tuple[Section, Document, Chapter | None, ParsedQuestion]]:
-    """汇总学习内容练习小节里的全部单选题，作为模考题库。"""
-    stmt = (
-        select(Section, Document, Chapter)
-        .join(Document, Document.id == Section.document_id)
-        .outerjoin(Chapter, Chapter.id == Document.chapter_id)
-        .where(Document.category == "learning")
-    )
-    if chapter_id is not None:
-        stmt = stmt.where(Document.chapter_id == chapter_id)
-    rows = db.execute(stmt.order_by(Document.sort_order, Section.sort_order, Section.id)).all()
-    pool: list[tuple[Section, Document, Chapter | None, ParsedQuestion]] = []
-    for section, document, chapter in rows:
-        if "【答案】" not in section.content_md:
-            continue
-        for question in parse_questions(section.content_md):
-            pool.append((section, document, chapter, question))
-    return pool
+async def _auto_generate_questions(user_id: int, chapter_code: str | None) -> None:
+    """模考开考后按需在后台扩充题库；有限频与全站日限额。"""
+    db = SessionLocal()
+    try:
+        chapter = (
+            db.scalar(select(Chapter).where(Chapter.code == chapter_code))
+            if chapter_code
+            else None
+        )
+        chapter_id = chapter.id if chapter is not None else None
+        since = utcnow() - timedelta(minutes=settings.quiz_ai_auto_cooldown_minutes)
+        recent_stmt = select(func.count(QuizQuestion.id)).where(
+            QuizQuestion.source == "ai",
+            QuizQuestion.created_by.is_(None),
+            QuizQuestion.created_at >= since,
+        )
+        if chapter_id is not None:
+            recent_stmt = recent_stmt.where(QuizQuestion.chapter_id == chapter_id)
+        if int(db.scalar(recent_stmt) or 0) > 0:
+            return
+        day_since = utcnow() - timedelta(hours=24)
+        day_used = int(
+            db.scalar(
+                select(func.count(QuizQuestion.id)).where(
+                    QuizQuestion.source == "ai",
+                    QuizQuestion.created_by.is_(None),
+                    QuizQuestion.created_at >= day_since,
+                )
+            )
+            or 0
+        )
+        if day_used >= settings.quiz_ai_auto_daily_limit:
+            return
+        await generate_quiz_questions(
+            db, user_id, chapter_code, settings.quiz_ai_batch_size, auto=True
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("模考题库自动扩充失败：%s", exc)
+    finally:
+        db.close()
 
 
 @router.post("/mock/start", response_model=MockStartOut)
 def start_mock_exam(
     payload: MockStartIn,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MockStartOut:
-    """随机组卷：按章节范围从题库抽题，不返回答案。"""
+    """随机组卷：从题库随机抽题，不返回答案。"""
     chapter_id: int | None = None
     if payload.chapter_code:
         chapter = db.scalar(select(Chapter).where(Chapter.code == payload.chapter_code))
         if chapter is None:
             raise HTTPException(status_code=404, detail="章节不存在")
         chapter_id = chapter.id
-    pool = _collect_question_pool(db, chapter_id)
-    if not pool:
-        raise HTTPException(status_code=400, detail="题库暂无可用题目")
-    picked = random.sample(pool, min(payload.count, len(pool)))
+    # 首次使用或题库为空时，先把教材练习题目同步入库
+    if bank_count(db) == 0:
+        sync_digest_questions(db)
+
+    stmt = (
+        select(QuizQuestion, Document.title, Chapter.code, Chapter.title)
+        .join(Document, Document.id == QuizQuestion.document_id)
+        .outerjoin(Chapter, Chapter.id == QuizQuestion.chapter_id)
+    )
+    if chapter_id is not None:
+        stmt = stmt.where(QuizQuestion.chapter_id == chapter_id)
+    rows = db.execute(stmt.order_by(QuizQuestion.id)).all()
+    if not rows:
+        raise HTTPException(status_code=400, detail="该范围题库暂无可用题目")
+    picked = random.sample(rows, min(payload.count, len(rows)))
     questions = [
         MockQuestionOut(
-            uid=question_uid(document.id, question.number, question.stem),
-            section_id=section.id,
-            number=question.number,
-            stem=question.stem,
+            uid=row.uid,
+            section_id=row.section_id,
+            number=row.number or 0,
+            stem=row.stem,
             options=[
                 QuizOptionOut(key=key, text=text)
-                for key, text in sorted(question.options.items())
+                for key, text in sorted((row.options or {}).items())
             ],
-            document_title=document.title,
-            chapter_code=chapter.code if chapter else None,
-            chapter_title=chapter.title if chapter else None,
+            document_title=document_title,
+            chapter_code=chapter_code,
+            chapter_title=chapter_title,
+            source=row.source,
         )
-        for section, document, chapter, question in picked
+        for row, document_title, chapter_code, chapter_title in picked
     ]
+    # 章节题量偏少时，开考后在后台自动扩充一批，不影响本次考试
+    if (
+        chapter_id is not None
+        and settings.llm_ready
+        and len(rows) < settings.quiz_ai_min_pool
+    ):
+        background_tasks.add_task(_auto_generate_questions, user.id, payload.chapter_code)
     return MockStartOut(
         questions=questions,
         duration_seconds=len(questions) * MOCK_SECONDS_PER_QUESTION,
     )
+
+
+@router.post("/questions/generate", response_model=MockGenerateOut)
+async def generate_mock_questions(
+    payload: MockGenerateIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MockGenerateOut:
+    """手动扩充题库：基于教材正文生成一批新题，校验通过后直接可用。"""
+    ensure_ai_enabled(user)
+    if not settings.llm_ready:
+        raise HTTPException(status_code=400, detail="尚未配置大模型，无法生成题目")
+    since = utcnow() - timedelta(hours=24)
+    used = int(
+        db.scalar(
+            select(func.count(QuizQuestion.id)).where(
+                QuizQuestion.source == "ai",
+                QuizQuestion.created_by == user.id,
+                QuizQuestion.created_at >= since,
+            )
+        )
+        or 0
+    )
+    if used >= settings.quiz_ai_daily_limit:
+        raise HTTPException(status_code=429, detail="今日 AI 扩充额度已用完，请明天再试")
+    try:
+        created, skipped = await generate_quiz_questions(
+            db, user.id, payload.chapter_code, settings.quiz_ai_batch_size
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LLMError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return MockGenerateOut(created=created, skipped=skipped)
 
 
 @router.post("/mock/submit", response_model=MockSubmitOut)
@@ -333,23 +466,25 @@ def submit_mock_exam(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MockSubmitOut:
-    """统一判分：返回得分与逐题解析，错题自动进入错题本。"""
+    """统一判分：按题库中的正确答案评分，返回得分与逐题解析，错题自动进入错题本。"""
     if not payload.answers:
         raise HTTPException(status_code=400, detail="没有可提交的答案")
     now = utcnow()
-    # 批量加载涉及的小节 / 文档 / 章节，避免按题逐条查询
-    section_ids = {answer.section_id for answer in payload.answers}
-    sections = {
-        section.id: section
-        for section in db.scalars(select(Section).where(Section.id.in_(section_ids))).all()
+    uids = [answer.uid for answer in payload.answers]
+    rows = {
+        row.uid: row
+        for row in db.scalars(select(QuizQuestion).where(QuizQuestion.uid.in_(uids))).all()
     }
-    document_ids = {section.document_id for section in sections.values()}
+    if not rows:
+        raise HTTPException(status_code=400, detail="题目不存在或题库已更新，请重新开始模考")
+
+    document_ids = {row.document_id for row in rows.values()}
     documents = {
         document.id: document
         for document in db.scalars(
             select(Document).where(Document.id.in_(document_ids))
         ).all()
-    } if document_ids else {}
+    }
     chapter_ids = {
         document.chapter_id
         for document in documents.values()
@@ -359,86 +494,65 @@ def submit_mock_exam(
         chapter.id: chapter
         for chapter in db.scalars(select(Chapter).where(Chapter.id.in_(chapter_ids))).all()
     } if chapter_ids else {}
-    question_maps = {
-        section_id: {question.number: question for question in parse_questions(section.content_md)}
-        for section_id, section in sections.items()
+    existing: dict[str, UserQuizAnswer] = {
+        row.question_uid: row
+        for row in db.scalars(
+            select(UserQuizAnswer).where(
+                UserQuizAnswer.user_id == user.id,
+                UserQuizAnswer.question_uid.in_(uids),
+            )
+        ).all()
     }
-
-    graded: list[tuple] = []
-    uids: list[str] = []
-    for answer in payload.answers:
-        section = sections.get(answer.section_id)
-        if section is None:
-            continue
-        document = documents.get(section.document_id)
-        if document is None:
-            continue
-        question = question_maps.get(section.id, {}).get(answer.number)
-        if question is None:
-            continue
-        selected = (answer.selected or "").strip().upper() or None
-        if selected and selected not in question.options:
-            selected = None
-        uid = question_uid(document.id, question.number, question.stem)
-        graded.append((section, document, question, selected, uid))
-        if selected:
-            uids.append(uid)
-
-    # 一次取出已存在的作答记录，后面统一更新或新增
-    existing: dict[str, UserQuizAnswer] = {}
-    if uids:
-        existing = {
-            row.question_uid: row
-            for row in db.scalars(
-                select(UserQuizAnswer).where(
-                    UserQuizAnswer.user_id == user.id,
-                    UserQuizAnswer.question_uid.in_(uids),
-                )
-            ).all()
-        }
 
     results: list[MockResultQuestion] = []
     correct_count = 0
     new_rows: list[dict] = []
-    for section, document, question, selected, uid in graded:
-        correct = selected == question.answer
+    for answer in payload.answers:
+        row = rows.get(answer.uid)
+        if row is None:
+            continue
+        options = row.options or {}
+        selected = (answer.selected or "").strip().upper() or None
+        if selected and selected not in options:
+            selected = None
+        correct = selected == row.answer
         if correct:
             correct_count += 1
         if selected:
-            row = existing.get(uid)
-            if row is None:
+            saved = existing.get(row.uid)
+            if saved is None:
                 new_rows.append(
                     {
                         "user_id": user.id,
-                        "question_uid": uid,
-                        "document_id": document.id,
+                        "question_uid": row.uid,
+                        "document_id": row.document_id,
                         "selected": selected,
                         "is_correct": correct,
                         "answered_at": now,
                     }
                 )
             else:
-                row.selected = selected
-                row.is_correct = correct
-                row.answered_at = now
-        chapter = (
-            chapters.get(document.chapter_id) if document.chapter_id is not None else None
-        )
+                saved.selected = selected
+                saved.is_correct = correct
+                saved.answered_at = now
+        document = documents.get(row.document_id)
+        chapter = chapters.get(row.chapter_id) if row.chapter_id is not None else None
         results.append(
             MockResultQuestion(
-                uid=uid,
-                section_id=section.id,
-                number=question.number,
-                stem=question.stem,
+                uid=row.uid,
+                section_id=row.section_id,
+                number=row.number or 0,
+                stem=row.stem,
                 options=[
                     QuizOptionOut(key=key, text=text)
-                    for key, text in sorted(question.options.items())
+                    for key, text in sorted(options.items())
                 ],
-                document_title=document.title,
+                document_title=document.title if document is not None else "",
                 chapter_code=chapter.code if chapter else None,
                 chapter_title=chapter.title if chapter else None,
-                answer=question.answer,
-                analysis=question.analysis,
+                source=row.source,
+                answer=row.answer,
+                analysis=row.analysis,
                 selected=selected,
                 correct=correct,
             )

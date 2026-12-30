@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { fetchChapters, startMockExam, submitMockExam } from '@/api'
+import { fetchChapters, generateMockQuestions, startMockExam, submitMockExam } from '@/api'
 import { apiErrorMessage } from '@/api/http'
 import type { ChapterCard, MockQuestion, MockResultQuestion, MockSubmitOut } from '@/types'
 
@@ -14,6 +14,7 @@ const chapters = ref<ChapterCard[]>([])
 const chapterCode = ref('')
 const count = ref(30)
 const starting = ref(false)
+const generating = ref(false)
 const submitting = ref(false)
 const questions = ref<MockQuestion[]>([])
 const answers = ref<Record<string, string>>({})
@@ -115,6 +116,25 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = ''
 }
 
+async function expandBank() {
+  if (generating.value) return
+  generating.value = true
+  try {
+    const res = await generateMockQuestions({ chapter_code: chapterCode.value || undefined })
+    if (res.created > 0) {
+      ElMessage.success(
+        `已新增 ${res.created} 道题${res.skipped ? `，过滤 ${res.skipped} 道` : ''}，下次组卷即可抽到`,
+      )
+    } else {
+      ElMessage.warning('本次没有生成有效题目，请稍后再试')
+    }
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error, 'AI 扩充题库失败'))
+  } finally {
+    generating.value = false
+  }
+}
+
 async function start() {
   if (starting.value) return
   starting.value = true
@@ -166,8 +186,7 @@ async function submit(auto = false) {
   try {
     result.value = await submitMockExam({
       answers: questions.value.map((question) => ({
-        section_id: question.section_id,
-        number: question.number,
+        uid: question.uid,
         selected: answers.value[question.uid] || null,
       })),
       duration_seconds: elapsed.value,
@@ -240,11 +259,16 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="mock-setup-tip">
-        每题建议 90 秒，本次预计 {{ estimatedMinutes }} 分钟；答题过程中请勿刷新页面。
+        每题建议 90 秒，本次预计 {{ estimatedMinutes }} 分钟；答题过程中请勿刷新页面。题库由教材练习题与 AI 扩充题组成。
       </div>
-      <el-button type="primary" size="large" :loading="starting" @click="start">
-        开始模考
-      </el-button>
+      <div class="mock-setup-actions">
+        <el-button type="primary" size="large" :loading="starting" @click="start">
+          开始模考
+        </el-button>
+        <el-button size="large" :loading="generating" @click="expandBank">
+          AI 扩充题库
+        </el-button>
+      </div>
     </section>
 
     <template v-else-if="phase === 'exam' && currentQuestion">
@@ -353,6 +377,7 @@ onBeforeUnmount(() => {
           <div class="quiz-question-head">
             <span class="quiz-number">{{ index + 1 }}</span>
             <div class="quiz-stem" v-html="renderText(item.stem)"></div>
+            <span v-if="item.source === 'ai'" class="mock-ai-badge">AI 生成</span>
           </div>
           <ul class="quiz-options">
             <li v-for="opt in item.options" :key="opt.key">

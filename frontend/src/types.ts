@@ -373,6 +373,7 @@ export interface MockQuestion {
   document_title: string
   chapter_code: string | null
   chapter_title: string | null
+  source: 'digest' | 'ai'
 }
 
 export interface MockStartOut {
@@ -393,6 +394,11 @@ export interface MockSubmitOut {
   score: number
   duration_seconds: number
   questions: MockResultQuestion[]
+}
+
+export interface MockGenerateOut {
+  created: number
+  skipped: number
 }
 
 export interface CaseQuestion {

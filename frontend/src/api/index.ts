@@ -18,6 +18,7 @@ import type {
   HighlightMarkStatus,
   HighlightsResponse,
   MetaResponse,
+  MockGenerateOut,
   MockStartOut,
   MockSubmitOut,
   NoteCategory,
@@ -313,10 +314,19 @@ export async function startMockExam(payload: {
 }
 
 export async function submitMockExam(payload: {
-  answers: Array<{ section_id: number; number: number; selected: string | null }>
+  answers: Array<{ uid: string; selected: string | null }>
   duration_seconds: number
 }): Promise<MockSubmitOut> {
   const { data } = await http.post<MockSubmitOut>('/quiz/mock/submit', payload)
+  return data
+}
+
+export async function generateMockQuestions(payload: {
+  chapter_code?: string
+}): Promise<MockGenerateOut> {
+  const { data } = await http.post<MockGenerateOut>('/quiz/questions/generate', payload, {
+    timeout: 180000,
+  })
   return data
 }
 

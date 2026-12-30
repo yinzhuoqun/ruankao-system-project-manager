@@ -704,6 +704,18 @@ def main() -> None:
         update_chapter_summaries(db, settings.content_root, chapter_map)
         update_chapter_day_ranges(db, chapter_map)
 
+        # 内容重建后同步模考题库中的教材题目（表不存在时跳过）
+        try:
+            from app.services.quiz_bank import sync_digest_questions
+
+            quiz_result = sync_digest_questions(db)
+            print(
+                f"模考题库同步：新增 {quiz_result['created']}，"
+                f"更新 {quiz_result['updated']}，移除 {quiz_result['removed']}"
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"模考题库同步跳过：{exc}")
+
         done, remain = embed_missing(db, provider)
         if done or remain:
             print(f"补算向量：成功 {done}，仍缺失 {remain}")

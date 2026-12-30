@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     # 搜索页语义召回的最低余弦相似度：低于该值的向量命中视为不相关
     semantic_min_score: float = 0.48
 
+    # 模考题库 AI 扩充
+    quiz_ai_batch_size: int = 5            # 每次生成的题目数
+    quiz_ai_daily_limit: int = 20          # 单个用户 24 小时内手动扩充的题目上限
+    quiz_ai_min_pool: int = 50             # 章节题量低于该值时，开考后自动补齐
+    quiz_ai_auto_cooldown_minutes: int = 120  # 同一章节两次自动补齐的最小间隔
+    quiz_ai_auto_daily_limit: int = 30     # 全站 24 小时内自动补齐的题目上限
+
     # 注册限流：0 表示不限制
     register_daily_limit: int = 50        # 每天全站注册名额
     register_ip_daily_limit: int = 1      # 同一 IP 每天可注册数

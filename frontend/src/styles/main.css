@@ -3542,6 +3542,24 @@ html.dark .hljs-tag {
   color: var(--text-3);
 }
 
+.mock-setup-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mock-ai-badge {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--purple-soft);
+  color: var(--purple);
+  font-size: 11.5px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
 .mock-exam-head {
   display: flex;
   align-items: center;

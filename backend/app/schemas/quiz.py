@@ -70,6 +70,8 @@ class MockQuestionOut(BaseModel):
     document_title: str
     chapter_code: str | None = None
     chapter_title: str | None = None
+    # digest：教材题；ai：AI 扩充题
+    source: str = "digest"
 
 
 class MockStartOut(BaseModel):
@@ -79,8 +81,7 @@ class MockStartOut(BaseModel):
 
 
 class MockAnswerIn(BaseModel):
-    section_id: int
-    number: int = Field(ge=1, le=200)
+    uid: str = Field(min_length=4, max_length=40)
     selected: str | None = None
 
 
@@ -102,3 +103,12 @@ class MockSubmitOut(BaseModel):
     score: float
     duration_seconds: int
     questions: list[MockResultQuestion]
+
+
+class MockGenerateIn(BaseModel):
+    chapter_code: str | None = None
+
+
+class MockGenerateOut(BaseModel):
+    created: int
+    skipped: int = 0

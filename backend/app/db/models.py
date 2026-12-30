@@ -334,6 +334,43 @@ class UserCaseCheck(Base):
     )
 
 
+class QuizQuestion(Base):
+    """模考题库：教材解析题与 AI 生成题统一存放，模考从本表抽题。"""
+
+    __tablename__ = "quiz_questions"
+    __table_args__ = (
+        Index("ix_quiz_questions_chapter_source", "chapter_id", "source"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # 题目指纹：教材题为 document+number+stem 哈希，AI 题为题干内容哈希
+    uid: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    # digest：教材练习解析；ai：大模型生成
+    source: Mapped[str] = mapped_column(String(16), default="digest", nullable=False)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    section_id: Mapped[int] = mapped_column(
+        ForeignKey("sections.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    chapter_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    # 教材题的原题号；AI 题为空
+    number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    stem: Mapped[str] = mapped_column(MEDIUMTEXT, nullable=False)
+    options: Mapped[dict] = mapped_column(JSON, nullable=False)
+    answer: Mapped[str] = mapped_column(String(8), nullable=False)
+    analysis: Mapped[str] = mapped_column(MEDIUMTEXT, default="", nullable=False)
+    # 题干归一化哈希，用于去重
+    content_hash: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
+    model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # 手动扩充时记录触发用户；自动补齐为空
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class EmbeddingCache(Base):
     __tablename__ = "embedding_cache"
 
