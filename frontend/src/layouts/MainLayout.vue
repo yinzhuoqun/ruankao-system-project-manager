@@ -66,6 +66,14 @@ onMounted(() => {
           >
             排行榜
           </router-link>
+          <a
+            href="https://rk.xieboke.net/#/"
+            class="nav-link"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            十五至尊图
+          </a>
         </nav>
         <div class="topbar-actions">
           <ThemeToggle />
